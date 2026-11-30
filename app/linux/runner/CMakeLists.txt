@@ -32,6 +32,10 @@ else()
 endif()
 target_compile_definitions(${BINARY_NAME} PRIVATE "ECYCLOUD_DISPLAY_VERSION=\"${DISPLAY_VERSION}\"")
 
+# pkg-config 给托盘库带上的 libayatana-indicator3 / libayatana-ido3 主程序并不直接调用，
+# 记成硬依赖后，托盘库不再依赖它们的发行版（Arch）上界面起不来
+target_link_options(${BINARY_NAME} PRIVATE "-Wl,--as-needed")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)

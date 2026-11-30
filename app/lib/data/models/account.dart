@@ -5,6 +5,7 @@ class AuthOptions {
     required this.enableChangeEmail,
     required this.enableKill,
     this.enablePasswordChangeResetSubscription = false,
+    this.mtproxyEnabled = false,
     required this.apiOrigin,
     required this.siteOrigin,
   });
@@ -14,12 +15,19 @@ class AuthOptions {
   final bool enableChangeEmail;
   final bool enableKill;
   final bool enablePasswordChangeResetSubscription;
+  final bool mtproxyEnabled;
   final String apiOrigin;
   final String siteOrigin;
 
   bool get inviteRequired => regMode == 'invite';
 
   bool get registrationClosed => regMode == 'close';
+
+  String get passwordChangeNotice => !enablePasswordChangeResetSubscription
+      ? '修改密码后需重新登录'
+      : mtproxyEnabled
+      ? '修改密码后将重置订阅链接、节点密码与 Telegram 代理链接，并需重新登录'
+      : '修改密码后将重置订阅链接与节点密码，并需重新登录';
 
   factory AuthOptions.fromJson(Map<String, dynamic> json) => AuthOptions(
     regMode: json['reg_mode'] as String? ?? 'open',
@@ -28,6 +36,7 @@ class AuthOptions {
     enableKill: json['enable_kill'] == true,
     enablePasswordChangeResetSubscription:
         json['enable_password_change_reset_subscription'] == true,
+    mtproxyEnabled: json['mtproxy_enabled'] == true,
     apiOrigin: json['api_origin'] as String? ?? '',
     siteOrigin: json['site_origin'] as String? ?? '',
   );
@@ -82,10 +91,7 @@ class AccountStatus {
 }
 
 class InvitedUserItem {
-  const InvitedUserItem({
-    required this.id,
-    required this.regDate,
-  });
+  const InvitedUserItem({required this.id, required this.regDate});
 
   final int id;
   final String regDate;

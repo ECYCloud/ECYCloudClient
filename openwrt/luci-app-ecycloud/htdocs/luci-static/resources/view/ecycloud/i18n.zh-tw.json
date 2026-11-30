@@ -45,6 +45,7 @@
 "Checked in today": "今日已簽到",
 "Clash profile is invalid": "面板設定格式不正確",
 "Click the button on the right to connect": "點選右側按鈕開始連線",
+"Click the button below to connect": "點選下方按鈕開始連線",
 "Client": "用戶端",
 "Client log level; kernel uses info for connection diagnostics.": "用戶端記錄等級；核心固定使用 info 記錄連線診斷。",
 "Close": "關閉",

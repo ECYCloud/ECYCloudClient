@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../data/api/panel_api_client.dart';
-import '../../data/models/account.dart';
 import '../../data/models/user_profile.dart';
 import '../../state/auth_controller.dart';
 import '../app_scope.dart';
@@ -100,23 +99,12 @@ class AccountPage extends StatefulWidget {
 }
 
 class _AccountPageState extends State<AccountPage> {
-  bool _enableKill = false;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_loadKillFlag());
+      unawaited(AppScope.of(context).auth.fetchAuthOptions());
     });
-  }
-
-  Future<void> _loadKillFlag() async {
-    final AuthOptions? options = await AppScope.of(context).auth
-        .fetchAuthOptions();
-    if (!mounted || options == null) {
-      return;
-    }
-    setState(() => _enableKill = options.enableKill);
   }
 
   @override
@@ -157,7 +145,8 @@ class _AccountPageState extends State<AccountPage> {
                           _UserCard(
                             profile: profile,
                             auth: auth,
-                            enableKill: _enableKill,
+                            enableKill:
+                                auth.lastAuthOptions?.enableKill == true,
                           ),
                           if (profile != null) ...<Widget>[
                             const SizedBox(height: 10),

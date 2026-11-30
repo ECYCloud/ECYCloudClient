@@ -343,8 +343,8 @@ struct AuthWorkflowView: View {
             secretField(L10n.t("新密码"), $password, .password)
             secretField(L10n.t("确认密码"), $confirmation, .confirmation)
             if let message = session.message { AuthErrorBanner(message: message).padding(.top, -4) }
-            if session.options?.enablePasswordChangeResetSubscription == true {
-                Text(L10n.t("修改密码后将重置订阅链接与节点密码，并需重新登录"))
+            if let options = session.options, options.enablePasswordChangeResetSubscription {
+                Text(L10n.t(options.passwordChangeNotice))
                     .font(.system(size: 12)).foregroundStyle(colors.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, -8)
             }

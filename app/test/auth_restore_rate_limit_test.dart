@@ -349,6 +349,21 @@ void main() {
     expect(AppPaths.session, credentials.key);
   });
 
+  test('登录后预取站点选项，账户页无需等待请求', () async {
+    final AuthController auth = AuthController(
+      _SessionPlatform(),
+      _SessionCredentials(),
+      cache: _SessionCache(),
+      clearLocalSession: (_) async {},
+      createClient: (_, _, _) => _SessionClient(101),
+    );
+    addTearDown(auth.dispose);
+    expect(auth.lastAuthOptions, isNull);
+    await auth.login(email: '101@example.test', password: 'test');
+    await Future<void>.delayed(Duration.zero);
+    expect(auth.lastAuthOptions?.enableKill, isTrue);
+  });
+
   test('同一账号重新登录回到同一目录，不同账号目录不同', () async {
     final _SessionCredentials credentials = _SessionCredentials();
     final clients = <_SessionClient>[
@@ -998,6 +1013,10 @@ class _SessionClient extends PanelApiClient {
   });
 
   @override
+  Future<AuthOptions> fetchAuthOptions() async =>
+      AuthOptions.fromJson(<String, dynamic>{'enable_kill': true});
+
+  @override
   Future<LoginResult> login({
     required String email,
     required String password,
@@ -1059,6 +1078,7 @@ class _SessionCredentials extends CredentialStore {
     if (keyFails) throw const FileSystemException('测试磁盘已满');
     this.key = key;
   }
+
   @override
   String? loadApiOrigin() => 'https://panel.example.test';
   @override
@@ -1155,8 +1175,7 @@ class _StartupConnection extends ChangeNotifier
   Future<void> shutdown({
     bool clearSession = false,
     String endedSession = '',
-  }) async =>
-      shutdowns.add(clearSession);
+  }) async => shutdowns.add(clearSession);
   _StartupConnection(ThemeMode theme)
     : settings = const AppSettings.defaults().copyWith(
         locale: AppLanguage.zhCN.code,

@@ -612,7 +612,6 @@ struct AccountInfoPage: View {
     @State private var editAccount = false
     @State private var page: AccountPage?
     @State private var history: AccountHistoryKind?
-    @State private var allowDelete = false
     private var colors: ProductPalette { ProductPalette(scheme: scheme) }
 
     var body: some View {
@@ -658,7 +657,7 @@ struct AccountInfoPage: View {
             .padding(.leading, 14).padding(.trailing, 16).padding(.bottom, 14)
             .productTextSelection()
         }
-        .task(id: profile?.id) { allowDelete = (try? await session.accountOptions())?.enableKill == true }
+        .task(id: profile?.id) { _ = try? await session.accountOptions() }
         .preference(key: ProductRefreshKey.self, value: ProductRefreshAction(id: "account", disabled: session.busy, run: { await session.refresh() }))
     }
 
@@ -680,7 +679,7 @@ struct AccountInfoPage: View {
                 infoGrid(accountItems(profile))
             }
         }.headerAction {
-            if allowDelete {
+            if session.options?.enableKill == true {
                 Button { page = .deletion } label: {
                     HStack(spacing: 8) { ProductGlyph(name: "block", size: 16); Text(L10n.t("删除账号")) }
                 }.buttonStyle(ProductButtonStyle(color: colors.danger))

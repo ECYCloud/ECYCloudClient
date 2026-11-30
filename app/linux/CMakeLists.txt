@@ -76,6 +76,12 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# 插件库以 install(FILES) 原样进包，RUNPATH 留着构建机路径，而主程序的 RUNPATH 管不到插件的依赖：
+# 只有 libmpv.so.2 的系统靠 link-libmpv.sh 在 lib/ 里补 libmpv.so.1，插件不查自身所在目录就找不到，界面起不来
+set_target_properties(media_kit_video_plugin PROPERTIES
+  BUILD_WITH_INSTALL_RPATH TRUE
+  INSTALL_RPATH "$ORIGIN")
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build

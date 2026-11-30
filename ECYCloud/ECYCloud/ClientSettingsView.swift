@@ -47,7 +47,7 @@ struct ClientSettingsView: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(L10n.t("使用地区"))
-                                Text(overseas ? L10n.t("选择海外时，所有的流量都走代理（包括中国流量）。") : L10n.t("选择中国时，中国的流量走直连，海外的流量走代理。"))
+                                Text(L10n.t("选择中国时，中国的流量走直连，海外的流量走代理。选择海外时，所有的流量都走代理（包括中国流量）。"))
                                     .font(.system(size: 12)).foregroundStyle(overseas ? AnyShapeStyle(colors.danger) : AnyShapeStyle(.secondary))
                                     .fixedSize(horizontal: false, vertical: true)
                             }.frame(maxWidth: .infinity, alignment: .leading)

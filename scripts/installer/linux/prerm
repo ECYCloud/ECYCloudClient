@@ -8,4 +8,6 @@ if [ -x /opt/ecycloud/ecycloud-helper ]; then
     fi
     /opt/ecycloud/ecycloud-helper uninstall
 fi
+# postinst 补的 libmpv 兼容名不归 dpkg 管，不删会留下 /opt/ecycloud/lib；升级时由新包的 postinst 重建
+rm -f /opt/ecycloud/lib/libmpv.so.1
 exit 0

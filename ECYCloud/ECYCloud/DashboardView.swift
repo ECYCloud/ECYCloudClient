@@ -9,7 +9,6 @@ struct DashboardView: View {
     let requestDeviceSlot: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.productPageActive) private var pageActive
     @State private var snapshot: TunnelSnapshot?
     @State private var samples: [RateSample] = []
@@ -36,8 +35,8 @@ struct DashboardView: View {
                 if let failure { ProductNotice(message: failure) }
                 ProductCard(padding: EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24)) {
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) { connectionStatus; Spacer(minLength: 0); connectionActions }.frame(minWidth: 560)
-                        VStack(alignment: .leading, spacing: 12) { connectionStatus; connectionActions.frame(maxWidth: .infinity) }
+                        HStack(spacing: 12) { connectionStatus(wide: true); Spacer(minLength: 0); connectionActions(wide: true) }.frame(minWidth: 560)
+                        VStack(alignment: .leading, spacing: 12) { connectionStatus(wide: false); connectionActions(wide: false) }
                     }
                 }
                 if let expiry = session.sessionExpiryNotice() {
@@ -221,7 +220,7 @@ struct DashboardView: View {
             }
         }
     }
-    private var connectionStatus: some View {
+    private func connectionStatus(wide: Bool) -> some View {
         let busy = [.preparing, .connecting, .reconnecting, .disconnecting].contains(state)
         let failed = state == .disconnected && session.connection?.message != nil
         let stopFailed = state == .disconnecting && session.connection?.message != nil
@@ -233,11 +232,7 @@ struct DashboardView: View {
                 Circle().fill(color.opacity(0.12))
                 Circle().strokeBorder(color.opacity(0.22), lineWidth: 1)
                 if busy && !stopFailed {
-                    TimelineView(.animation(paused: reduceMotion)) { context in
-                        Circle().trim(from: 0, to: 0.75).stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .rotationEffect(.degrees(reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.2) / 1.2 * 360))
-                            .padding(3)
-                    }.accessibilityHidden(true)
+                    ProductSpinner().foregroundStyle(color).padding(3)
                 }
                 ProductGlyph(name: connected ? "shield" : "shield_outlined", size: 24).foregroundStyle(color)
             }
@@ -246,9 +241,9 @@ struct DashboardView: View {
                 Text(verbatim: label).font(.system(size: 17, weight: .semibold))
                 Group {
                     if connected && pageActive {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in Text(verbatim: connectionDetail(failed: failed, now: context.date)) }
+                        TimelineView(.periodic(from: .now, by: 1)) { context in Text(verbatim: connectionDetail(failed: failed, wide: wide, now: context.date)) }
                     } else {
-                        Text(verbatim: connectionDetail(failed: failed, now: .now))
+                        Text(verbatim: connectionDetail(failed: failed, wide: wide, now: .now))
                     }
                 }
                 .font(.system(size: 12)).foregroundStyle(failed || stopFailed ? colors.danger : colors.secondary)
@@ -256,7 +251,7 @@ struct DashboardView: View {
             }
         }
     }
-    private func connectionDetail(failed: Bool, now: Date) -> String {
+    private func connectionDetail(failed: Bool, wide: Bool, now: Date) -> String {
         let message = session.connection?.message
         switch state {
         case .connected:
@@ -266,19 +261,17 @@ struct DashboardView: View {
         case .preparing, .reconnecting: return message ?? state.title
         case .connecting: return message ?? L10n.t("正在启动内核，请稍候")
         case .disconnecting: return message ?? L10n.t("正在断开连接，请稍候")
-        case .disconnected: return failed ? message! : L10n.t("点击右侧按钮开始连接")
+        case .disconnected: return failed ? message! : wide ? L10n.t("点击右侧按钮开始连接") : L10n.t("点击下方按钮开始连接")
         }
     }
-    private var connectionActions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { modeSelector; connectButton }
-            VStack(spacing: 10) { modeSelector; connectButton }
+    // 窄屏操作区占满整行：模式分段拉伸，连接按钮靠右，两端与状态行对齐
+    private func connectionActions(wide: Bool) -> some View {
+        HStack(spacing: 10) {
+            ProductSegments(values: ClientPreferences.Mode.allCases, selection: Binding(get: { session.preferences.mode }, set: { mode in
+                    Task { await perform { try await session.setMode(mode) } }
+                })) { $0.title }.fixedSize(horizontal: wide, vertical: false).disabled(working)
+            connectButton
         }
-    }
-    private var modeSelector: some View {
-        ProductSegments(values: ClientPreferences.Mode.allCases, selection: Binding(get: { session.preferences.mode }, set: { mode in
-                Task { await perform { try await session.setMode(mode) } }
-            })) { $0.title }.fixedSize(horizontal: true, vertical: false).disabled(working)
     }
     private var connectButton: some View {
         let stopping = state == .disconnecting

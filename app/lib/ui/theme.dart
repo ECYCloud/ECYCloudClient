@@ -1,3 +1,4 @@
+import 'dart:ffi' show Abi;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart'
@@ -193,6 +194,12 @@ class AppTheme {
   // 系统要；其余平台留空，交给引擎的平台默认字体。缺字由系统自身的字体回退补，
   // 不手写回退链。
   static String? _fontFamily;
+
+  // 例外是 Linux arm64：官方引擎没有接 fontconfig，只按字族名扫 /usr/share/fonts、
+  // 不做缺字回退，界面字体里没有的字（中日韩文字、emoji）全部显示成方块。
+  // 回退链同样不写死，由原生侧向系统问出桌面的界面字体与各文字该用的字族。
+  // x64 引擎自带回退，不走这里
+  static List<String>? _fontFallback;
   static String? _monoFontFamily;
 
   // 只读查看页显示配置原文，要等宽才对得齐缩进；取不到就退回界面字体
@@ -200,7 +207,8 @@ class AppTheme {
 
   // 首帧就要用到字族，必须在 runApp 之前完成；取不到就退回引擎默认字体
   static Future<void> loadSystemUiFont() async {
-    if (!Platform.isWindows) {
+    if (!Platform.isWindows &&
+        !(Platform.isLinux && Abi.current() == Abi.linuxArm64)) {
       return;
     }
     try {
@@ -212,6 +220,10 @@ class AppTheme {
       }
       _fontFamily = _named(fonts['ui']);
       _monoFontFamily = _named(fonts['mono']);
+      final Object? fallback = fonts['fallback'];
+      if (fallback is List && fallback.isNotEmpty) {
+        _fontFallback = fallback.whereType<String>().toList();
+      }
     } on PlatformException catch (e) {
       Logger.instance.warn('theme', '读取系统字体失败，改用引擎默认字体: $e');
     }
@@ -233,6 +245,7 @@ class AppTheme {
     Color? color,
   }) => TextStyle(
     fontFamily: _fontFamily,
+    fontFamilyFallback: _fontFallback,
     fontSize: size,
     fontWeight: weight,
     color: color,
@@ -254,6 +267,7 @@ class AppTheme {
     TextStyle style(double size, [FontWeight weight = FontWeight.w400]) =>
         TextStyle(
           fontFamily: _fontFamily,
+          fontFamilyFallback: _fontFallback,
           fontSize: size,
           fontWeight: weight,
           color: scheme.onSurface,
@@ -321,6 +335,7 @@ class AppTheme {
       colorScheme: scheme,
       useMaterial3: true,
       fontFamily: _fontFamily,
+      fontFamilyFallback: _fontFallback,
       textTheme: _textTheme(scheme),
       // 全端同一密度：按平台分档会让 Android 的按钮、输入框、列表行比桌面各高一档
       visualDensity: _density,

@@ -318,7 +318,7 @@ class _ConnectionCard extends StatelessWidget {
     );
 
     // 时长跟着每秒的统计刷新：另起定时器会与统计错开，每秒多排一帧
-    String detail() => switch (phase) {
+    String detail(bool wide) => switch (phase) {
       ConnectionPhase.connected =>
         connection.panelOffline
             ? L10n.t('已连接，面板暂不可达，正在使用有效的本地配置')
@@ -337,7 +337,8 @@ class _ConnectionCard extends StatelessWidget {
                 : L10n.t('首次连接需下载分流规则集，可能耗时较久，请勿关闭')),
       ConnectionPhase.disconnecting => L10n.t('正在断开连接，请稍候'),
       ConnectionPhase.failed => connection.error ?? L10n.t('连接失败'),
-      ConnectionPhase.disconnected => L10n.t('点击右侧按钮开始连接'),
+      ConnectionPhase.disconnected =>
+        wide ? L10n.t('点击右侧按钮开始连接') : L10n.t('点击下方按钮开始连接'),
     };
 
     return Card(
@@ -378,7 +379,7 @@ class _ConnectionCard extends StatelessWidget {
                         child: ShellListenableBuilder(
                           listenable: connection.statsUpdates,
                           builder: (BuildContext context, _) => Text(
-                            detail(),
+                            detail(wide),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -395,84 +396,84 @@ class _ConnectionCard extends StatelessWidget {
               ],
             );
 
-            final Widget actions = Wrap(
-              alignment: wide ? WrapAlignment.end : WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
-              children: <Widget>[
-                _ModeSelector(connection: connection),
-                FilledButton.icon(
-                  focusNode: connectFocus,
-                  onPressed: disconnecting
-                      ? null
-                      : () {
-                          if (connected || connecting) {
-                            unawaited(connection.disconnect());
-                            return;
-                          }
-                          unawaited(connection.connect());
-                        },
-                  icon: AnimatedSwitcher(
-                    duration: buttonTransition,
-                    transitionBuilder: _fadeButtonContent,
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    child: SizedBox.square(
-                      key: ValueKey<String>(
-                        busy
-                            ? 'busy'
-                            : connected
-                            ? 'connected'
-                            : 'disconnected',
-                      ),
-                      dimension: 16,
-                      child: busy
-                          ? Builder(
-                              builder: (BuildContext context) =>
-                                  CircularProgressIndicator(
-                                    value:
-                                        MediaQuery.disableAnimationsOf(context)
-                                        ? 0.75
-                                        : null,
-                                    strokeWidth: 2,
-                                    strokeCap: StrokeCap.round,
-                                    color: IconTheme.of(context).color,
-                                  ),
-                            )
-                          : Icon(
-                              connected ? Icons.stop : Icons.play_arrow,
-                              size: 16,
-                            ),
-                    ),
+            final Widget connectButton = FilledButton.icon(
+              focusNode: connectFocus,
+              onPressed: disconnecting
+                  ? null
+                  : () {
+                      if (connected || connecting) {
+                        unawaited(connection.disconnect());
+                        return;
+                      }
+                      unawaited(connection.connect());
+                    },
+              icon: AnimatedSwitcher(
+                duration: buttonTransition,
+                transitionBuilder: _fadeButtonContent,
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: SizedBox.square(
+                  key: ValueKey<String>(
+                    busy
+                        ? 'busy'
+                        : connected
+                        ? 'connected'
+                        : 'disconnected',
                   ),
-                  label: AnimatedSize(
-                    duration: buttonTransition,
-                    curve: Curves.easeOutCubic,
-                    child: AnimatedSwitcher(
-                      duration: buttonTransition,
-                      transitionBuilder: _fadeButtonContent,
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: Text(
-                        buttonLabel,
-                        key: ValueKey<String>(buttonLabel),
-                      ),
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: connected || disconnecting
-                        ? AppTheme.danger
-                        : null,
-                    disabledBackgroundColor: disconnecting
-                        ? AppTheme.danger
-                        : null,
-                    disabledForegroundColor: disconnecting
-                        ? theme.colorScheme.surface
-                        : null,
-                    animationDuration: buttonTransition,
-                  ),
+                  dimension: 16,
+                  child: busy
+                      ? Builder(
+                          builder: (BuildContext context) =>
+                              CircularProgressIndicator(
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.75
+                                    : null,
+                                strokeWidth: 2,
+                                strokeCap: StrokeCap.round,
+                                color: IconTheme.of(context).color,
+                              ),
+                        )
+                      : Icon(
+                          connected ? Icons.stop : Icons.play_arrow,
+                          size: 16,
+                        ),
                 ),
+              ),
+              label: AnimatedSize(
+                duration: buttonTransition,
+                curve: Curves.easeOutCubic,
+                child: AnimatedSwitcher(
+                  duration: buttonTransition,
+                  transitionBuilder: _fadeButtonContent,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: Text(buttonLabel, key: ValueKey<String>(buttonLabel)),
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: connected || disconnecting
+                    ? AppTheme.danger
+                    : null,
+                disabledBackgroundColor: disconnecting ? AppTheme.danger : null,
+                disabledForegroundColor: disconnecting
+                    ? theme.colorScheme.surface
+                    : null,
+                animationDuration: buttonTransition,
+              ),
+            );
+
+            // 窄屏操作区占满整行：模式分段拉伸，连接按钮靠右，两端与状态行对齐
+            final Widget actions = Row(
+              mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
+              children: <Widget>[
+                if (wide)
+                  _ModeSelector(connection: connection)
+                else
+                  Expanded(
+                    child: _ModeSelector(connection: connection, expand: true),
+                  ),
+                const SizedBox(width: 10),
+                connectButton,
               ],
             );
 
@@ -500,9 +501,10 @@ class _ConnectionCard extends StatelessWidget {
 }
 
 class _ModeSelector extends StatelessWidget {
-  const _ModeSelector({required this.connection});
+  const _ModeSelector({required this.connection, this.expand = false});
 
   final ConnectionController connection;
+  final bool expand;
 
   static const Map<String, String> _modes = <String, String>{
     'rule': '规则',
@@ -512,26 +514,28 @@ class _ModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return UnconstrainedBox(
-      constrainedAxis: Axis.vertical,
-      child: SegmentedButton<String>(
-        segments: <ButtonSegment<String>>[
-          for (final MapEntry<String, String> entry in _modes.entries)
-            ButtonSegment<String>(
-              value: entry.key,
-              label: Text(L10n.t(entry.value)),
-            ),
-        ],
-        selected: <String>{
-          _modes.containsKey(connection.routeMode)
-              ? connection.routeMode
-              : 'rule',
-        },
-        onSelectionChanged: (Set<String> selection) =>
-            connection.setRouteMode(selection.first),
-        showSelectedIcon: false,
-      ),
+    final Widget selector = SegmentedButton<String>(
+      expandedInsets: expand ? EdgeInsets.zero : null,
+      segments: <ButtonSegment<String>>[
+        for (final MapEntry<String, String> entry in _modes.entries)
+          ButtonSegment<String>(
+            value: entry.key,
+            label: Text(L10n.t(entry.value)),
+          ),
+      ],
+      selected: <String>{
+        _modes.containsKey(connection.routeMode)
+            ? connection.routeMode
+            : 'rule',
+      },
+      onSelectionChanged: (Set<String> selection) =>
+          connection.setRouteMode(selection.first),
+      showSelectedIcon: false,
     );
+
+    return expand
+        ? selector
+        : UnconstrainedBox(constrainedAxis: Axis.vertical, child: selector);
   }
 }
 

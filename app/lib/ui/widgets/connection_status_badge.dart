@@ -48,7 +48,7 @@ class ConnectionStatusVisual {
   };
 }
 
-class ConnectionStatusBadge extends StatefulWidget {
+class ConnectionStatusBadge extends StatelessWidget {
   const ConnectionStatusBadge({
     super.key,
     required this.icon,
@@ -65,79 +65,36 @@ class ConnectionStatusBadge extends StatefulWidget {
   final double iconSize;
 
   @override
-  State<ConnectionStatusBadge> createState() => _ConnectionStatusBadgeState();
-}
-
-class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncAnimation();
-  }
-
-  @override
-  void didUpdateWidget(ConnectionStatusBadge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncAnimation();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _syncAnimation() {
-    if (widget.spinning && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_controller.isAnimating) {
-        _controller.repeat();
-      }
-    } else if (_controller.isAnimating) {
-      _controller.stop();
-      _controller.value = 0;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
-      height: widget.size,
-      width: widget.size,
+      height: size,
+      width: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: widget.color.withValues(alpha: 0.12),
-        border: Border.all(color: widget.color.withValues(alpha: 0.22)),
+        color: color.withValues(alpha: 0.12),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
           Positioned.fill(
             child: Padding(
-              padding: EdgeInsets.all(widget.size * 0.06),
+              padding: EdgeInsets.all(size * 0.06),
               child: ExcludeSemantics(
                 child: AnimatedOpacity(
-                  opacity: widget.spinning ? 1 : 0,
+                  opacity: spinning ? 1 : 0,
                   duration: reduceMotion
                       ? Duration.zero
                       : const Duration(milliseconds: 200),
-                  child: RotationTransition(
-                    turns: _controller,
-                    child: CircularProgressIndicator(
-                      value: 0.75,
-                      strokeWidth: 2,
-                      strokeCap: StrokeCap.round,
-                      color: widget.color,
-                    ),
+                  child: CircularProgressIndicator(
+                    value: spinning && !reduceMotion ? null : 0.75,
+                    strokeWidth: 2,
+                    strokeCap: StrokeCap.round,
+                    color: color,
                   ),
                 ),
               ),
@@ -148,10 +105,10 @@ class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
                 ? Duration.zero
                 : const Duration(milliseconds: 200),
             child: Icon(
-              widget.icon,
-              key: ValueKey<IconData>(widget.icon),
-              size: widget.iconSize,
-              color: widget.color,
+              icon,
+              key: ValueKey<IconData>(icon),
+              size: iconSize,
+              color: color,
             ),
           ),
         ],

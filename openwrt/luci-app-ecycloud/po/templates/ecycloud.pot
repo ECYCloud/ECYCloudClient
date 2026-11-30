@@ -460,6 +460,9 @@ msgstr ""
 msgid "Click the button on the right to connect"
 msgstr ""
 
+msgid "Click the button below to connect"
+msgstr ""
+
 msgid "Disconnecting, please wait"
 msgstr ""
 

@@ -49,6 +49,7 @@ struct ContentView: View {
                 }
             case .signedIn, .restricted:
                 NavigationStack { ClientHomeView(session: session).toolbar(.hidden) }.environment(accountMenu)
+                    .task(id: session.profile?.id) { if session.options == nil { _ = try? await session.accountOptions() } }
             }
         }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)

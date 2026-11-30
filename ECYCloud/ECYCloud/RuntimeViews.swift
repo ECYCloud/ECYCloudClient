@@ -244,7 +244,7 @@ struct RuntimeLogsView: View {
                         LazyVStack(spacing: 2) {
                             if entries.isEmpty {
                                 Text(L10n.t("没有符合条件的日志")).frame(maxWidth: .infinity)
-                                    .containerRelativeFrame(.vertical) { length, _ in max(0, length - 4) }
+                                    .containerRelativeFrame(.vertical) { length, _ in max(0, length - 16) }
                             }
                             ForEach(entries) { entry in
                                 let tone = color(entry.level, colors)
@@ -273,7 +273,7 @@ struct RuntimeLogsView: View {
                                 }.font(.system(size: 13)).padding(.horizontal, 14).padding(.vertical, 7).productScrollStop()
                             }
                         }.background(colors.surface, in: RoundedRectangle(cornerRadius: 20))
-                    }.padding(.leading, 14).padding(.trailing, 16).padding(.vertical, 2)
+                    }.padding(.leading, 14).padding(.trailing, 16).padding(.top, 2).padding(.bottom, 14)
                     #if os(tvOS)
                     .padding(.top, 14)
                     #endif

@@ -564,6 +564,31 @@ struct ClientSessionTests {
         #expect(session.phase == .signedIn && session.message == nil && session.profile?.id == 7 && session.catalog != nil)
     }
 
+    @Test func accountOptionsAreKeptForAccountPage() async {
+        let transport = FakeTransport([reply("/user/account-status", Fixture.status()), reply("/user/profile", Fixture.profile), reply("/config/clash", Fixture.catalog), reply("/auth/options", Fixture.options)])
+        let vault = MemoryVault()
+        vault.value = Fixture.stored
+        let session = makeSession(transport, vault: vault)
+        await session.start()
+        #expect(session.phase == .signedIn && session.options == nil)
+        _ = try? await session.accountOptions()
+        #expect(session.options?.enableKill == true)
+        #expect(session.options?.passwordChangeNotice == "修改密码后需重新登录")
+    }
+
+    @Test func passwordChangeNoticeNamesTelegramProxyOnlyWhenEnabled() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        func notice(_ reset: Bool, _ mtproxy: String) throws -> String {
+            let json = Fixture.options.replacingOccurrences(of: #""enable_password_change_reset_subscription":false"#, with: #""enable_password_change_reset_subscription":\#(reset)\#(mtproxy)"#)
+            return try decoder.decode(AuthOptions.self, from: Data(json.utf8)).passwordChangeNotice
+        }
+        #expect(try notice(true, "") == "修改密码后将重置订阅链接与节点密码，并需重新登录")
+        #expect(try notice(true, #","mtproxy_enabled":false"#) == "修改密码后将重置订阅链接与节点密码，并需重新登录")
+        #expect(try notice(true, #","mtproxy_enabled":true"#) == "修改密码后将重置订阅链接、节点密码与 Telegram 代理链接，并需重新登录")
+        #expect(try notice(false, #","mtproxy_enabled":true"#) == "修改密码后需重新登录")
+    }
+
     @Test func profileRefreshWritesKeychainOnlyOnChangeAndWriteFailureIsNotPanelOutage() async {
         let transport = FakeTransport([
             reply("/user/account-status", Fixture.status()), reply("/user/profile", Fixture.profile), reply("/config/clash", Fixture.catalog),

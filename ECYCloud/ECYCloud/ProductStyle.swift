@@ -943,6 +943,30 @@ struct ProductRefreshGlyph: View {
     }
 }
 
+// 对应 Flutter 不确定态 CircularProgressIndicator：圆弧 1.333 秒一轮，前半程头部、后半程尾部按 fastOutSlowIn 推进并整体前移 90°，
+// 整体 2.222 秒一圈。按系统时钟取相位，视图重建不会让动画从头开始
+struct ProductSpinner: View {
+    var lineWidth: CGFloat = 2
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let arc = Self.arc(at: reduceMotion ? nil : context.date.timeIntervalSinceReferenceDate)
+            Circle().trim(from: 0, to: arc.sweep)
+                .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.radians(arc.start))
+        }
+        .accessibilityHidden(true)
+    }
+    private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1))
+    private static func arc(at time: TimeInterval?) -> (start: Double, sweep: Double) {
+        guard let time else { return (-.pi / 2, 0.75) }
+        let step = time.truncatingRemainder(dividingBy: 1.333) / 1.333
+        let turn = time.truncatingRemainder(dividingBy: 2.222) / 2.222
+        let head = curve.value(at: min(step * 2, 1)), tail = curve.value(at: max(step * 2 - 1, 0))
+        return (-.pi / 2 + (tail * 1.5 + step * 0.5 + turn * 2) * .pi, max(head - tail, 0.001) * 0.75)
+    }
+}
+
 // 对应 section_card.dart 的 matchedSectionIcon：24 网格字形放大 24/20 后裁进 18 的方框
 struct ProductSectionIcon: View {
     let name: String

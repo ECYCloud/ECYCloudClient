@@ -47,6 +47,7 @@ func watchTunDNS(config string, done <-chan struct{}) {
 	if name == "" {
 		return
 	}
+	watchTunFirewall(name, done)
 	ctl := resolvedCtl()
 	if ctl == "" {
 		watchDNSRedirect(name, tunExcludedPrefixes(config), done)
@@ -83,6 +84,100 @@ func watchTunDNS(config string, done <-chan struct{}) {
 			}
 		}
 	}()
+}
+
+// 本机防火墙的 INPUT 规则会拒掉从 TUN 网卡进来的包：mixed 栈把 TCP 交给系统协议栈回连 TUN 地址，被拦下后 TUN 模式全部不通。
+// 网卡出现后放行它，只改运行时、不写永久配置：firewalld 把网卡划进 trusted 区，ufw 等 iptables 规则集在 INPUT 链首插一条放行。
+// firewall-cmd --reload、ufw reload 会丢掉这些改动，所以每 30 秒重设一次；网卡消失时撤销
+func watchTunFirewall(tun string, done <-chan struct{}) {
+	var tools []string
+	for _, name := range []string{"firewall-cmd", "iptables", "ip6tables"} {
+		if tool, err := exec.LookPath(name); err == nil {
+			tools = append(tools, tool)
+		}
+	}
+	if len(tools) == 0 {
+		return
+	}
+	go func() {
+		defer guard("在防火墙放行 TUN 网卡")
+		applied := 0
+		lastErr := ""
+		// 撤销时改动可能已被 reload 清掉，报错不必记
+		release := func() {
+			if applied != 0 {
+				applied = 0
+				for _, tool := range tools {
+					_ = setTunInput(tool, tun, false)
+				}
+			}
+		}
+		defer release()
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for tick := 1; ; tick++ {
+			if iface, err := net.InterfaceByName(tun); err != nil {
+				release()
+			} else if iface.Index != applied || tick%30 == 0 {
+				applied = iface.Index
+				var errs []error
+				for _, tool := range tools {
+					errs = append(errs, setTunInput(tool, tun, true))
+				}
+				err := errors.Join(errs...)
+				switch {
+				case err == nil:
+					lastErr = ""
+				case err.Error() != lastErr:
+					lastErr = err.Error()
+					logf("在防火墙放行 TUN 网卡失败: %v", err)
+				}
+			}
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
+func setTunInput(tool string, tun string, allow bool) error {
+	if filepath.Base(tool) == "firewall-cmd" {
+		action := "--remove-interface="
+		if allow {
+			action = "--change-interface="
+		}
+		_, err := firewallTool(tool, "--zone=trusted", action+tun)
+		// 退出码 252 是 firewalld 没有运行，此时没有规则拦 TUN
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 252 {
+			return nil
+		}
+		return err
+	}
+	rule := []string{"INPUT", "-i", tun, "-j", "ACCEPT"}
+	if !allow {
+		_, err := firewallTool(tool, append([]string{"-w", "-D"}, rule...)...)
+		return err
+	}
+	chain, err := firewallTool(tool, "-w", "-S", "INPUT")
+	// 链上没有规则且默认放行（没开 ufw、防火墙由 firewalld 管）时不插，免得凭空建出一张表；插过的不重复插
+	if err != nil || strings.TrimSpace(chain) == "-P INPUT ACCEPT" || strings.Contains(chain, "-A "+strings.Join(rule, " ")+"\n") {
+		return err
+	}
+	_, err = firewallTool(tool, append([]string{"-w", "-I"}, rule...)...)
+	return err
+}
+
+func firewallTool(tool string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, tool, args...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%s %s: %w %s", filepath.Base(tool), strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
 }
 
 // 不看 tun.enable：待机内核以关闭的 TUN 启动，连接时 GUI 经控制口热打开（connection_controller 的 setTunEnabled），

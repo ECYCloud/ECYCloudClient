@@ -11,6 +11,8 @@ const Map<String, String> _zhTW = <String, String>{
       '修改成功，訂閱連結與節點密碼已重設，舊訂閱連結與舊節點密碼已失效。官方用戶端需使用新密碼重新登入；第三方用戶端需重新匯入最新訂閱。',
   '重置成功，订阅链接与节点密码已重置，旧订阅链接与旧节点密码已失效。其他官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅。':
       '重設成功，訂閱連結與節點密碼已重設，舊訂閱連結與舊節點密碼已失效。其他官方用戶端需使用新密碼重新登入；第三方用戶端需重新匯入最新訂閱。',
+  '修改成功，订阅链接、节点密码与 Telegram 代理链接已重置，旧链接与旧节点密码已失效。官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅，Telegram 代理需重新添加。': '修改成功，訂閱連結、節點密碼與 Telegram 代理連結已重設，舊連結與舊節點密碼已失效。官方用戶端需使用新密碼重新登入；第三方用戶端需重新匯入最新訂閱，Telegram 代理需重新新增。',
+  '重置成功，订阅链接、节点密码与 Telegram 代理链接已重置，旧链接与旧节点密码已失效。其他官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅，Telegram 代理需重新添加。': '重設成功，訂閱連結、節點密碼與 Telegram 代理連結已重設，舊連結與舊節點密碼已失效。其他官方用戶端需使用新密碼重新登入；第三方用戶端需重新匯入最新訂閱，Telegram 代理需重新新增。',
   '修改成功': '修改成功',
   '修改成功，官方客户端将在 60 秒内自动退出登录，请使用新密码重新登录': '修改成功，官方用戶端將在 60 秒內自動登出，請使用新密碼重新登入',
   '设置': '設定',
@@ -246,6 +248,7 @@ const Map<String, String> _zhTW = <String, String>{
   '首次连接需下载分流规则集，可能耗时较久，请勿关闭': '首次連線需下載分流規則集，可能耗時較久，請勿關閉',
   '正在断开连接，请稍候': '正在中斷連線，請稍候',
   '点击右侧按钮开始连接': '點選右側按鈕開始連線',
+  '点击下方按钮开始连接': '點選下方按鈕開始連線',
   '请先填写邮箱': '請先填寫電子郵件',
   '验证码已发送，请查收邮件': '驗證碼已寄出，請查看電子郵件',
   '登录成功': '登入成功',
@@ -423,6 +426,8 @@ const Map<String, String> _zhTW = <String, String>{
   '确认新密码': '確認新密碼',
   '修改密码后需重新登录': '修改密碼後需重新登入',
   '修改密码后将重置订阅链接与节点密码，并需重新登录': '修改密碼後將重設訂閱連結與節點密碼，並需重新登入',
+  '修改密码后将重置订阅链接、节点密码与 Telegram 代理链接，并需重新登录':
+      '修改密碼後將重設訂閱連結、節點密碼與 Telegram 代理連結，並需重新登入',
   '重置密钥': '重設金鑰',
   '请验证登录密码': '請驗證登入密碼',
   '此操作属敏感操作，为确认是您本人，请输入当前登录密码。': '此操作屬敏感操作，為確認是您本人，請輸入目前登入密碼。',
@@ -1223,13 +1228,15 @@ const Map<String, String> _zhTW = <String, String>{
       '選擇海外後，中國大陸的網站和 IP 也將經代理節點存取。身處中國大陸時請勿選擇，否則國內網站、App 會明顯變慢，部分服務可能無法使用。',
   '选择中国后，中国大陆的网站和 IP 将直接连接，不经过代理节点。身处海外时请勿选择，否则访问中国大陆服务可能受限。':
       '選擇中國後，中國大陸的網站和 IP 將直接連線，不經過代理節點。身處海外時請勿選擇，否則存取中國大陸服務可能受限。',
-  '选择中国时，中国的流量走直连，海外的流量走代理。': '選擇中國時，中國的流量走直連，海外的流量走代理。',
-  '选择海外时，所有的流量都走代理（包括中国流量）。': '選擇海外時，所有的流量都走代理（包括中國流量）。',
+  '选择中国时，中国的流量走直连，海外的流量走代理。选择海外时，所有的流量都走代理（包括中国流量）。':
+      '選擇中國時，中國的流量走直連，海外的流量走代理。選擇海外時，所有的流量都走代理（包括中國流量）。',
 };
 
 const Map<String, String> _en = <String, String>{
   '修改成功，订阅链接与节点密码已重置，旧订阅链接与旧节点密码已失效。官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅。': 'Updated. Your subscription URL and node password have been reset; the old URL and password are no longer valid. Sign in again with your new password in official apps, and reimport the latest subscription in third-party apps.',
   '重置成功，订阅链接与节点密码已重置，旧订阅链接与旧节点密码已失效。其他官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅。': 'Password reset. Your subscription URL and node password have also been reset; the old URL and password are no longer valid. Sign in again with your new password in other official apps, and reimport the latest subscription in third-party apps.',
+  '修改成功，订阅链接、节点密码与 Telegram 代理链接已重置，旧链接与旧节点密码已失效。官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅，Telegram 代理需重新添加。': 'Updated. Your subscription URL, node password, and Telegram proxy link have been reset; the old links and password are no longer valid. Sign in again with your new password in official apps, reimport the latest subscription in third-party apps, and add the Telegram proxy again.',
+  '重置成功，订阅链接、节点密码与 Telegram 代理链接已重置，旧链接与旧节点密码已失效。其他官方客户端需使用新密码重新登录；第三方客户端需重新导入最新订阅，Telegram 代理需重新添加。': 'Password reset. Your subscription URL, node password, and Telegram proxy link have also been reset; the old links and password are no longer valid. Sign in again with your new password in other official apps, reimport the latest subscription in third-party apps, and add the Telegram proxy again.',
   '修改成功': 'Updated',
   '修改成功，官方客户端将在 60 秒内自动退出登录，请使用新密码重新登录': 'Updated. Official apps will sign out within 60 seconds. Sign in again with your new password.',
   '设置': 'Settings',
@@ -1465,6 +1472,7 @@ const Map<String, String> _en = <String, String>{
   '首次连接需下载分流规则集，可能耗时较久，请勿关闭': 'The first connection downloads rule sets and may take a while. Do not close the app.',
   '正在断开连接，请稍候': 'Disconnecting…',
   '点击右侧按钮开始连接': 'Use the button on the right to connect',
+  '点击下方按钮开始连接': 'Use the button below to connect',
   '请先填写邮箱': 'Enter your email first',
   '验证码已发送，请查收邮件': 'A verification code has been sent to your email',
   '登录成功': 'Signed in',
@@ -1639,6 +1647,7 @@ const Map<String, String> _en = <String, String>{
   '确认新密码': 'Confirm new password',
   '修改密码后需重新登录': 'You will need to sign in again after changing the password',
   '修改密码后将重置订阅链接与节点密码，并需重新登录': 'Changing the password will reset your subscription link and node password. You will need to sign in again',
+  '修改密码后将重置订阅链接、节点密码与 Telegram 代理链接，并需重新登录': 'Changing the password will reset your subscription link, node password, and Telegram proxy link. You will need to sign in again',
   '重置密钥': 'Reset secret',
   '请验证登录密码': 'Confirm your password',
   '此操作属敏感操作，为确认是您本人，请输入当前登录密码。': 'This is a sensitive action. Enter your current password to confirm it is you.',
@@ -2486,6 +2495,5 @@ const Map<String, String> _en = <String, String>{
   '切换到中国': 'Switch to China',
   '选择海外后，中国大陆的网站和 IP 也将经代理节点访问。身处中国大陆时请勿选择，否则国内网站、App 会明显变慢，部分服务可能无法使用。': "With Outside China selected, websites and IP addresses in mainland China are also routed through proxy nodes. Don't choose this while you're in mainland China, or local websites and apps will slow down noticeably and some services may stop working.",
   '选择中国后，中国大陆的网站和 IP 将直接连接，不经过代理节点。身处海外时请勿选择，否则访问中国大陆服务可能受限。': "With China selected, websites and IP addresses in mainland China connect directly instead of through proxy nodes. Don't choose this while you're outside China, or access to mainland China services may be restricted.",
-  '选择中国时，中国的流量走直连，海外的流量走代理。': 'With China selected, China traffic connects directly and all other traffic goes through the proxy.',
-  '选择海外时，所有的流量都走代理（包括中国流量）。': 'With Outside China selected, all traffic goes through the proxy, including China traffic.',
+  '选择中国时，中国的流量走直连，海外的流量走代理。选择海外时，所有的流量都走代理（包括中国流量）。': 'With China selected, China traffic connects directly and all other traffic goes through the proxy. With Outside China selected, all traffic goes through the proxy, including China traffic.',
 };

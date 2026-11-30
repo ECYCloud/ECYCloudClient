@@ -244,11 +244,11 @@ class _LogsPageState extends State<LogsPage> {
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             14,
             2,
             AppTheme.overlayScrollGutter,
-            2,
+            AppTheme.pageScrollPadding.bottom,
           ),
           sliver: DecoratedSliver(
             decoration: BoxDecoration(

@@ -46,7 +46,11 @@ private struct TelegramEnvelope: Decodable {
 public enum AccountEmailPurpose: String, Sendable { case oldEmail, newEmail, deletion }
 
 extension ClientSession {
-    public func accountOptions() async throws -> AuthOptions { try await authenticated { _ in try await api.options(endpoints) } }
+    public func accountOptions() async throws -> AuthOptions {
+        let value = try await authenticated { _ in try await api.options(endpoints) }
+        options = value
+        return value
+    }
     public func editOptions() async throws -> AccountEditOptions {
         try await authenticated { try await api.request("/user/edit-options", origin: endpoints.site, token: $0.token) }
     }

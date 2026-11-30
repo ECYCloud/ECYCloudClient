@@ -462,6 +462,9 @@ msgstr "未連線"
 msgid "Click the button on the right to connect"
 msgstr "點選右側按鈕開始連線"
 
+msgid "Click the button below to connect"
+msgstr "點選下方按鈕開始連線"
+
 msgid "Disconnecting, please wait"
 msgstr "正在中斷連線，請稍候"
 

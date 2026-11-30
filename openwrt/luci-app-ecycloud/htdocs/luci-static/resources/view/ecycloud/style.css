@@ -825,7 +825,7 @@ html body .ecycloud-modal-card.is-wide {
 	max-height: calc(100vh - 2rem);
 }
 
-html body .ecycloud-modal.is-detail .ecycloud-modal-card {
+html body .ecycloud-modal-card.is-detail {
 	width: min(508px, calc(100vw - 2rem));
 }
 
@@ -1543,31 +1543,69 @@ html body .ecycloud-ui .ecycloud-status-connect > .ecycloud-btn[aria-disabled="t
 	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-.ecycloud-ui .ecycloud-badge.is-spin::after,
-.ecycloud-ui .ecycloud-status-connect .ecycloud-ico.is-spin {
-	box-sizing: border-box;
-	border: 2px solid currentColor;
-	border-right-color: transparent;
-	border-radius: 50%;
-	animation: ecycloud-spin 1.2s linear infinite;
+.ecycloud-ui .ecycloud-spinner {
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	transform: rotate(-90deg);
 }
 
-.ecycloud-ui .ecycloud-badge.is-spin::after {
-	content: '';
+.ecycloud-ui .ecycloud-spinner g {
+	transform-box: view-box;
+	transform-origin: center;
+}
+
+.ecycloud-ui .ecycloud-spinner circle {
+	stroke-dasharray: 75 25;
+}
+
+.ecycloud-ui .ecycloud-badge > .ecycloud-spinner {
 	position: absolute;
 	inset: 3px;
 }
 
-.ecycloud-ui .ecycloud-status-connect .ecycloud-ico.is-spin {
-	background: none;
-	-webkit-mask: none;
-	mask: none;
+/* Material 不确定圆形进度，与 Flutter CircularProgressIndicator 同一参数：整体 2.222 秒一圈；
+   圆弧 1.333 秒一轮，前半程头部伸长、后半程尾部追上，同时整体前移 90° */
+@media (prefers-reduced-motion: no-preference) {
+	.ecycloud-ui .ecycloud-spinner {
+		animation: ecycloud-spinner-turn 2.222s linear infinite;
+	}
+
+	.ecycloud-ui .ecycloud-spinner g {
+		animation: ecycloud-spinner-step 1.333s linear infinite;
+	}
+
+	.ecycloud-ui .ecycloud-spinner circle {
+		animation: ecycloud-spinner-arc 1.333s infinite;
+	}
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.ecycloud-ui .ecycloud-badge.is-spin::after,
-	.ecycloud-ui .ecycloud-status-connect .ecycloud-ico.is-spin {
-		animation: none;
+@keyframes ecycloud-spinner-turn {
+	from { transform: rotate(-90deg); }
+	to { transform: rotate(270deg); }
+}
+
+@keyframes ecycloud-spinner-step {
+	from { transform: rotate(0deg); }
+	to { transform: rotate(90deg); }
+}
+
+@keyframes ecycloud-spinner-arc {
+	0% {
+		stroke-dasharray: 0.1 99.9;
+		stroke-dashoffset: 0;
+		animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+	}
+	50% {
+		stroke-dasharray: 75 25;
+		stroke-dashoffset: 0;
+		animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+	}
+	100% {
+		stroke-dasharray: 0.1 99.9;
+		stroke-dashoffset: -75;
 	}
 }
 
@@ -1583,6 +1621,10 @@ html body .ecycloud-ui .ecycloud-status-connect > .ecycloud-btn[aria-disabled="t
 .ecycloud-ui .ecycloud-status-detail {
 	margin-top: 2px;
 	color: var(--ecy-muted);
+}
+
+.ecycloud-ui .ecycloud-status-narrow {
+	display: none;
 }
 
 .ecycloud-ui .ecycloud-status-detail.is-err {
@@ -3400,18 +3442,29 @@ body .ecycloud-ui .cbi-value-field .cbi-dropdown {
 	}
 
 	.ecycloud-ui .ecycloud-status-actions {
-		justify-content: center;
+		flex-wrap: nowrap;
 		margin-left: 0;
 		width: 100%;
 	}
 
+	/* 操作区占满整行：模式分段拉伸，连接按钮靠右，两端与状态行对齐 */
 	.ecycloud-ui .ecycloud-status-actions .ecycloud-seg {
-		flex: none;
+		flex: 1 1 auto;
 		width: auto;
+		min-width: 0;
 	}
 
 	.ecycloud-ui .ecycloud-status-actions .ecycloud-seg-btn {
-		padding: 0 12px;
+		flex: 1 1 0;
+		padding: 0 8px;
+	}
+
+	.ecycloud-ui .ecycloud-status-wide {
+		display: none;
+	}
+
+	.ecycloud-ui .ecycloud-status-narrow {
+		display: inline;
 	}
 
 	.ecycloud-ui .ecycloud-status-actions .cbi-button {

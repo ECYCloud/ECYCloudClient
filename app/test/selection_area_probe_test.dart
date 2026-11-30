@@ -64,6 +64,8 @@ class _Auth extends ChangeNotifier implements AuthController {
   @override
   Future<AuthOptions?> fetchAuthOptions() async => null;
   @override
+  AuthOptions? get lastAuthOptions => null;
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

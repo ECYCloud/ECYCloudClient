@@ -522,11 +522,78 @@ static void install_tray(PlatformChannel* self) {
   apply_icons(self);
 }
 
+// 托盘对象建得出来不等于有地方显示它：原生 GNOME 没有托盘宿主，
+// 只有注册到宿主之后 connected 才为真
+static gboolean tray_hosted(PlatformChannel* self) {
+  gboolean hosted = FALSE;
+  if (self->indicator != nullptr) {
+    g_object_get(self->indicator, "connected", &hosted, nullptr);
+  }
+  return hosted;
+}
+
+// Flutter 的 Linux arm64 引擎不做缺字回退：只给回退链的话，拉丁字母也会落到链上第一个字族，
+// 所以把桌面设置的界面字体作为主字族一并给出，其余文字经 Pango 问出实际该用的字族。
+// 系统语言排最前，同一个汉字才落到用户语言对应的字形
+static FlValue* system_fonts(PlatformChannel* self) {
+  static const struct {
+    const char* language;
+    gunichar sample;
+  } kScripts[] = {{nullptr, 0x4E2D},  {"zh-cn", 0x4E2D}, {"zh-tw", 0x4E2D},
+                  {"ja", 0x3042},     {"ko", 0xAC00},    {"und-zsye", 0x1F600}};
+  FlValue* fonts = fl_value_new_map();
+  g_autofree gchar* ui_font = nullptr;
+  g_object_get(gtk_settings_get_default(), "gtk-font-name", &ui_font, nullptr);
+  g_autoptr(PangoFontDescription) wanted = pango_font_description_from_string(
+      ui_font == nullptr ? "sans-serif" : ui_font);
+  const char* ui_family = pango_font_description_get_family(wanted);
+  if (ui_font != nullptr && ui_family != nullptr) {
+    fl_value_set_string_take(fonts, "ui", fl_value_new_string(ui_family));
+  }
+  FlValue* families = fl_value_new_list();
+  fl_value_set_string_take(fonts, "fallback", families);
+  PangoContext* context =
+      gtk_widget_get_pango_context(GTK_WIDGET(self->window));
+  PangoFontMap* map = pango_context_get_font_map(context);
+  for (const auto& script : kScripts) {
+    PangoLanguage* language = script.language == nullptr
+                                  ? pango_language_get_default()
+                                  : pango_language_from_string(script.language);
+    PangoFontset* fontset =
+        pango_font_map_load_fontset(map, context, wanted, language);
+    if (fontset == nullptr) {
+      continue;
+    }
+    g_autoptr(PangoFont) font = pango_fontset_get_font(fontset, script.sample);
+    g_object_unref(fontset);
+    if (font == nullptr || !pango_font_has_char(font, script.sample)) {
+      continue;
+    }
+    g_autoptr(PangoFontDescription) found = pango_font_describe(font);
+    const char* family = pango_font_description_get_family(found);
+    if (family == nullptr) {
+      continue;
+    }
+    gboolean listed = FALSE;
+    for (size_t i = 0; i < fl_value_get_length(families); i++) {
+      if (g_strcmp0(fl_value_get_string(fl_value_get_list_value(families, i)),
+                    family) == 0) {
+        listed = TRUE;
+        break;
+      }
+    }
+    if (!listed) {
+      fl_value_append_take(families, fl_value_new_string(family));
+    }
+  }
+  return fonts;
+}
+
 static gboolean on_window_delete(GtkWidget* widget, GdkEvent* event,
                                  gpointer user_data) {
   PlatformChannel* self = static_cast<PlatformChannel*>(user_data);
   // 托盘不可用时不能吞掉关闭，否则窗口再也关不掉
-  if (self->quitting || !self->close_to_tray || self->indicator == nullptr) {
+  if (self->quitting || !self->close_to_tray || !tray_hosted(self)) {
     return FALSE;
   }
   gtk_widget_hide(widget);
@@ -684,6 +751,9 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* method_call,
     secret_password_free(probe);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(
         fl_value_new_bool(probe_error == nullptr)));
+  } else if (g_strcmp0(method, "ui.fonts") == 0) {
+    g_autoptr(FlValue) fonts = system_fonts(self);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fonts));
   } else if (g_strcmp0(method, "cursor.create") == 0) {
     if (create_named_cursor(self, arguments)) {
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));

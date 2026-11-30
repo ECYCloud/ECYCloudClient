@@ -28,6 +28,13 @@ Fedora / RHEL 系：
 sudo dnf install ./ECYCloud-<版本>-linux-x64.rpm
 ```
 
+Rocky Linux / AlmaLinux 等 RHEL 系须先启用 CRB 与 EPEL 两个软件源（托盘库与 libmpv 在 EPEL，它们的依赖在 CRB），否则安装会报 `nothing provides`：
+
+```sh
+sudo dnf config-manager --set-enabled crb
+sudo dnf install epel-release
+```
+
 openSUSE：
 
 ```sh

@@ -20,7 +20,7 @@ public final class ClientSession {
     public private(set) var catalog: NodeCatalog?
     public private(set) var nodeSelections: [String: String] = [:]
     public private(set) var nodesLoading = false
-    public private(set) var options: AuthOptions?
+    public internal(set) var options: AuthOptions?
     public private(set) var message: String?
     public private(set) var nodesError: String?
     // 对应 connection_controller.dart 的 onConfigAlert：结构检查不通过时弹窗列出问题，同一组问题只弹一次

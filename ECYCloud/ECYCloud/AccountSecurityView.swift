@@ -124,7 +124,7 @@ struct AccountSecurityView: View {
             ProductField(title: L10n.t("确认新密码"), icon: "lock_outline", hasValue: !confirmation.isEmpty) {
                 SecureField(L10n.t("确认新密码"), text: $confirmation).textContentType(.newPassword)
             }
-            Text(auth?.enablePasswordChangeResetSubscription == true ? L10n.t("修改密码后将重置订阅链接与节点密码，并需重新登录") : L10n.t("修改密码后需重新登录"))
+            Text(L10n.t(auth?.passwordChangeNotice ?? "修改密码后需重新登录"))
                 .font(.system(size: 12)).foregroundStyle(colors.secondary)
             trailing {
                 Button(L10n.t("修改密码")) { Task { await savePassword() } }

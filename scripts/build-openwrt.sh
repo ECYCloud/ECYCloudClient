@@ -115,7 +115,16 @@ fi
 
 (
 	cd "$sdk_root"
-	./scripts/feeds update luci
+	# git.openwrt.org 不通时改从 GitHub 官方镜像拉同一锁定提交
+	if ! ./scripts/feeds update luci || [[ ! -d feeds/luci/modules/luci-base ]]; then
+		echo "git.openwrt.org 拉取 luci 失败，改用 GitHub 官方镜像"
+		rm -rf feeds/luci feeds/luci.*
+		sed -i 's#https://git.openwrt.org/project/luci.git#https://github.com/openwrt/luci.git#' feeds.conf
+		if ! ./scripts/feeds update luci || [[ ! -d feeds/luci/modules/luci-base ]]; then
+			echo "拉取 luci 源码失败" >&2
+			exit 1
+		fi
+	fi
 )
 
 # 只要 luci.mk 与 po2lmo。feeds install luci-base 会把 lucihttp / rpcd-mod-luci

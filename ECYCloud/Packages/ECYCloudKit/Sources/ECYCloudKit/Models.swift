@@ -105,6 +105,11 @@ public struct AuthOptions: Decodable, Sendable {
     public let enableChangeEmail: Bool
     public let enableKill: Bool
     public let enablePasswordChangeResetSubscription: Bool
+    public let mtproxyEnabled: Bool?
+    public var passwordChangeNotice: String {
+        guard enablePasswordChangeResetSubscription else { return "修改密码后需重新登录" }
+        return mtproxyEnabled == true ? "修改密码后将重置订阅链接、节点密码与 Telegram 代理链接，并需重新登录" : "修改密码后将重置订阅链接与节点密码，并需重新登录"
+    }
     public var registrationClosed: Bool { regMode == "close" }
     public var inviteRequired: Bool { regMode == "invite" }
     public let emailVerify: Bool

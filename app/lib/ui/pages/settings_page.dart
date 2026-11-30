@@ -562,9 +562,7 @@ class _RegionTile extends StatelessWidget {
     return ListTile(
       title: Text(L10n.t('使用地区')),
       subtitle: Text(
-        overseas
-            ? L10n.t('选择海外时，所有的流量都走代理（包括中国流量）。')
-            : L10n.t('选择中国时，中国的流量走直连，海外的流量走代理。'),
+        L10n.t('选择中国时，中国的流量走直连，海外的流量走代理。选择海外时，所有的流量都走代理（包括中国流量）。'),
         style: TextStyle(color: overseas ? scheme.error : null),
       ),
       trailing: OptionDropdown<String>(

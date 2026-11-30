@@ -967,10 +967,8 @@ class _EditAccountPageState extends State<EditAccountPage> {
                               const SizedBox(height: 8),
                               Text(
                                 L10n.t(
-                                  _options?.enablePasswordChangeResetSubscription ==
-                                          true
-                                      ? '修改密码后将重置订阅链接与节点密码，并需重新登录'
-                                      : '修改密码后需重新登录',
+                                  _options?.passwordChangeNotice ??
+                                      '修改密码后需重新登录',
                                 ),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,

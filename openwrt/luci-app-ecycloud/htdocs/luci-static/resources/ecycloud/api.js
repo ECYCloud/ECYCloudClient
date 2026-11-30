@@ -2792,6 +2792,27 @@ return baseclass.extend({
 		return E('div', { 'class': 'ecycloud-card' + (cls ? ' ' + cls : '') }, children);
 	},
 
+	spinner: function(size) {
+		var svg = svgEl('svg', {
+			'class': 'ecycloud-spinner',
+			'width': size,
+			'height': size,
+			'viewBox': '0 0 ' + size + ' ' + size,
+			'aria-hidden': 'true'
+		});
+
+		var step = svgEl('g', {});
+		var arc = svgEl('circle', { 'cx': size / 2, 'cy': size / 2, 'r': (size - 2) / 2, 'pathLength': 100 });
+		// 连接中每秒整页重绘，新节点按页面时钟接上原有进度，否则每次重绘动画都从头开始
+		var now = performance.now();
+
+		svg.style.animationDelay = -(now % 2222) + 'ms';
+		step.style.animationDelay = arc.style.animationDelay = -(now % 1333) + 'ms';
+		step.appendChild(arc);
+		svg.appendChild(step);
+		return svg;
+	},
+
 	section: function(icon, title, child, action) {
 		return E('div', { 'class': 'ecycloud-card' }, [
 			E('div', { 'class': 'ecycloud-card-head' }, [

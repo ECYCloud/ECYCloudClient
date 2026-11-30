@@ -280,7 +280,7 @@ return view.extend({
 		document.querySelectorAll('.ecycloud-modal.is-detail').forEach(function(item) {
 			item.remove();
 		});
-		node.appendChild(E('div', { 'class': 'ecycloud-modal-card is-dialog' }, [
+		node.appendChild(E('div', { 'class': 'ecycloud-modal-card is-dialog is-detail' }, [
 			E('div', { 'class': 'ecycloud-modal-title' }, [ _('Connection details') ]),
 			fields,
 			E('div', { 'class': 'ecycloud-modal-actions' }, [

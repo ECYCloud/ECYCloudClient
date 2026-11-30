@@ -244,11 +244,14 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         const SizedBox(height: 8),
                         AuthErrorBanner(message: auth.error!),
                       ],
-                      if (_options?.enablePasswordChangeResetSubscription ==
-                          true) ...<Widget>[
+                      if (_options case final AuthOptions options
+                          when options
+                              .enablePasswordChangeResetSubscription) ...<
+                        Widget
+                      >[
                         const SizedBox(height: 8),
                         Text(
-                          L10n.t('修改密码后将重置订阅链接与节点密码，并需重新登录'),
+                          L10n.t(options.passwordChangeNotice),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

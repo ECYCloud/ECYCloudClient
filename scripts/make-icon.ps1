@@ -12,7 +12,8 @@
     macOS：macOS 26 起走分层图标 AppIcon.icon，本脚本只出其中的扁平图形，底色与材质由
     icon.json 描述、系统渲染；AppIcon.appiconset 是 macOS 25 及以下的回退，白底画满整块画布、
     只裁四角圆角，留白或透明底会被系统缩小塞进灰色方块；菜单栏 MenuBarIcon.imageset 是透明底
-    纯图形，与 Windows / Linux 托盘同一张；Android：按 mipmap 密度输出，
+    纯图形，与 Windows / Linux 托盘同一张；Android：按 mipmap 密度输出 Android 7 用的整图，
+    以及 Android 8 起自适应图标的前景层与单色层（白底由 mipmap-anydpi-v26/ic_launcher.xml 指定），
     并生成 Android TV 主屏 banner（`drawable-*/ic_banner.png`，xhdpi 为 320×180）；
     Linux：按 hicolor 档位输出，随 deb 装进 /usr/share/icons。
     Apple 原生（ECYCloud/）：AppIcon.appiconset 的 macOS 档位与 Flutter macOS 同图，iOS 用白底画满整块画布、不带透明通道的主图
@@ -103,16 +104,16 @@ function Save-Banner {
         $fontSize = [Math]::Max(10, [int][Math]::Floor($BannerHeight * 0.13))
         $font = New-Object System.Drawing.Font('Segoe UI', $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
         $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
-        $format = New-Object System.Drawing.StringFormat
-        $format.Alignment = [System.Drawing.StringAlignment]::Center
-        $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+        $textFormat = New-Object System.Drawing.StringFormat
+        $textFormat.Alignment = [System.Drawing.StringAlignment]::Center
+        $textFormat.LineAlignment = [System.Drawing.StringAlignment]::Center
         $textTop = [int]($iconTop + $iconSize)
         $textRect = New-Object System.Drawing.RectangleF(0, $textTop, $BannerWidth, ($BannerHeight - $textTop))
         try {
-            $graphics.DrawString($Label, $font, $brush, $textRect, $format)
+            $graphics.DrawString($Label, $font, $brush, $textRect, $textFormat)
         }
         finally {
-            $format.Dispose()
+            $textFormat.Dispose()
             $brush.Dispose()
             $font.Dispose()
         }
@@ -180,7 +181,8 @@ function Save-IconLayerPng {
         [int]$Size,
         [double]$Coverage,
         [string]$Path,
-        [int]$Height = $Size
+        [int]$Height = $Size,
+        [System.Drawing.Imaging.ImageAttributes]$Attributes
     )
 
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path) | Out-Null
@@ -196,7 +198,13 @@ function Save-IconLayerPng {
         $inner = [int][Math]::Round($Height * $Coverage)
         $left = [int][Math]::Round(($Size - $inner) / 2)
         $top = [int][Math]::Round(($Height - $inner) / 2)
-        $graphics.DrawImage($Image, (New-Object System.Drawing.Rectangle($left, $top, $inner, $inner)))
+        $rect = New-Object System.Drawing.Rectangle($left, $top, $inner, $inner)
+        if ($Attributes) {
+            $graphics.DrawImage($Image, $rect, 0, 0, $Image.Width, $Image.Height, [System.Drawing.GraphicsUnit]::Pixel, $Attributes)
+        }
+        else {
+            $graphics.DrawImage($Image, $rect)
+        }
     }
     finally {
         $graphics.Dispose()
@@ -320,6 +328,20 @@ $macSizes = @(16, 32, 64, 128, 256, 512, 1024)
 $macMenuBarSizes = @(18, 36)
 $linuxSizes = @(16, 32, 48, 64, 128, 256)
 $androidSizes = [ordered]@{ mdpi = 48; hdpi = 72; xhdpi = 96; xxhdpi = 144; xxxhdpi = 192 }
+# 自适应图标画布 108dp，桌面圆形遮罩只保证直径 66dp 内可见；盾牌上角离中心约 0.54 倍边长，占比超过 0.56 会被切
+$androidAdaptiveCoverage = 0.54
+# 单色层只取 alpha：白色字母越白越透明，蓝色盾身保持不透明，系统主题图标据此着色
+$androidMonochrome = New-Object System.Drawing.Imaging.ColorMatrix
+$androidMonochrome.Matrix00 = 0
+$androidMonochrome.Matrix11 = 0
+$androidMonochrome.Matrix22 = 0
+$androidMonochrome.Matrix40 = 1
+$androidMonochrome.Matrix41 = 1
+$androidMonochrome.Matrix42 = 1
+$androidMonochrome.Matrix03 = -1.5
+$androidMonochrome.Matrix33 = 1.5
+$androidMonochromeAttributes = New-Object System.Drawing.Imaging.ImageAttributes
+$androidMonochromeAttributes.SetColorMatrix($androidMonochrome)
 # Android TV banner：官方规格是 xhdpi 320×180，其余密度按 160dpi 基线等比
 $androidBanners = @(
     @{ Density = 'mdpi'; Width = 160; Height = 90 }
@@ -423,6 +445,12 @@ try {
     foreach ($density in $androidSizes.Keys) {
         Save-Png -Image $master -Size $androidSizes[$density] `
             -Path (Join-Path $androidResDir "mipmap-$density\ic_launcher.png")
+        $adaptiveSize = $androidSizes[$density] * 108 / 48
+        Save-IconLayerPng -Image $master -Size $adaptiveSize -Coverage $androidAdaptiveCoverage `
+            -Path (Join-Path $androidResDir "mipmap-$density\ic_launcher_foreground.png")
+        Save-IconLayerPng -Image $master -Size $adaptiveSize -Coverage $androidAdaptiveCoverage `
+            -Attributes $androidMonochromeAttributes `
+            -Path (Join-Path $androidResDir "mipmap-$density\ic_launcher_monochrome.png")
     }
     foreach ($banner in $androidBanners) {
         Save-Banner -Image $master -BannerWidth ([int]$banner.Width) -BannerHeight ([int]$banner.Height) `
@@ -432,6 +460,7 @@ try {
 }
 finally {
     $master.Dispose()
+    $androidMonochromeAttributes.Dispose()
 }
 
 $installerMaster = [System.Drawing.Image]::FromFile($InstallerSource)
@@ -450,7 +479,7 @@ Write-Host "macOS 图标已生成：$macIconDir（$($macSizes -join '/') px）"
 Write-Host "macOS 菜单栏图标已生成：$macMenuBarDir（$($macMenuBarSizes -join '/') px）"
 Write-Host "macOS 分层图标图形已生成：$macGlassDir（1024 px，占比 $macGlassCoverage）"
 Write-Host "Linux 图标已生成：$linuxIconDir（$($linuxSizes -join '/') px）"
-Write-Host "Android 图标已生成：$androidResDir（$($androidSizes.Values -join '/') px）"
+Write-Host "Android 图标已生成：$androidResDir（$($androidSizes.Values -join '/') px，自适应前景层与单色层 108dp，占比 $androidAdaptiveCoverage）"
 Write-Host "Android TV banner 已生成：$androidResDir（xhdpi 320x180）"
 Write-Host "Apple 原生图标已生成：$appleIconDir（macOS $($macSizes -join '/') px，iOS 1024 px 白底不透明）"
 Write-Host "tvOS 图标与 Top Shelf 已生成：$tvIconDir"

@@ -74,6 +74,7 @@ class AuthController extends ChangeNotifier {
   AuthStage _stage = AuthStage.unknown;
   UserProfile? _profile;
   AccountStatus? _accountStatus;
+  AuthOptions? _lastAuthOptions;
   PanelApiClient? _api;
   String? _error;
   bool _busy = false;
@@ -91,6 +92,8 @@ class AuthController extends ChangeNotifier {
   UserProfile? get profile => _profile;
 
   AccountStatus? get accountStatus => _accountStatus;
+
+  AuthOptions? get lastAuthOptions => _lastAuthOptions;
 
   PanelApiClient? get api => _api;
 
@@ -522,10 +525,7 @@ class AuthController extends ChangeNotifier {
     try {
       final PanelApiClient client = await _clientForRequest();
       try {
-        final AuthOptions options = await client.fetchAuthOptions();
-        _applyApiOrigin(options.apiOrigin);
-        _applySiteOrigin(options.siteOrigin);
-        return options;
+        return await _loadAuthOptions(client);
       } finally {
         if (!identical(client, _api)) {
           client.close();
@@ -536,6 +536,21 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+  }
+
+  Future<AuthOptions> _loadAuthOptions(
+    PanelApiClient client, {
+    bool session = false,
+  }) async {
+    final AuthOptions options = await client.fetchAuthOptions();
+    if (session && !identical(client, _api)) {
+      return options;
+    }
+    _applyApiOrigin(options.apiOrigin);
+    _applySiteOrigin(options.siteOrigin);
+    _lastAuthOptions = options;
+    notifyListeners();
+    return options;
   }
 
   Future<String> fetchTos() =>
@@ -911,6 +926,14 @@ class AuthController extends ChangeNotifier {
     _profile = profile;
     _applyApiOrigin(profile.apiOrigin);
     _applySiteOrigin(profile.siteOrigin);
+    if (_lastAuthOptions == null) {
+      unawaited(
+        _loadAuthOptions(client, session: true).then<void>(
+          (_) {},
+          onError: (Object e) => Logger.instance.debug(_source, '预取站点选项失败: $e'),
+        ),
+      );
+    }
     final String? key = accountKey;
     if (key != null) {
       _cache.saveProfile(key, profile);

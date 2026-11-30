@@ -451,12 +451,16 @@ return view.extend({
 		var busy = phase == 'connecting' || phase == 'disconnecting';
 		var visual = {
 			connected: { cls: 'is-ok', label: _('Connected') },
-			connecting: { cls: 'is-warn is-spin', label: _('Connecting') },
-			disconnecting: { cls: 'is-warn is-spin', label: _('Currently disconnecting') },
+			connecting: { cls: 'is-warn', label: _('Connecting') },
+			disconnecting: { cls: 'is-warn', label: _('Currently disconnecting') },
 			failed: { cls: 'is-err', label: _('Failed') },
 			disconnected: { cls: '', label: _('Disconnected') }
 		}[phase];
-		var detail = _('Click the button on the right to connect');
+		// 窄屏操作区换到下方，提示按布局切换方向
+		var detail = [
+			E('span', { 'class': 'ecycloud-status-wide' }, [ _('Click the button on the right to connect') ]),
+			E('span', { 'class': 'ecycloud-status-narrow' }, [ _('Click the button below to connect') ])
+		];
 
 		if (phase == 'connected')
 			detail = _('Connected %s').format(api.elapsed(api.connectedSince(true)));
@@ -471,14 +475,10 @@ return view.extend({
 
 		this.durationNode = E('div', {
 			'class': 'ecycloud-status-detail' + (phase == 'failed' ? ' is-err' : '')
-		}, [ api.messageText(detail) ]);
+		}, api.messageText(detail));
 
-		var connectIco = busy ? 'close' : (live ? 'stop' : 'play');
 		var content = E('span', { 'class': 'ecycloud-connect-content' }, [
-			E('span', {
-				'class': 'ecycloud-ico' + (busy ? ' is-spin' : ''),
-				'data-ico': connectIco
-			}),
+			busy ? api.spinner(15) : E('span', { 'class': 'ecycloud-ico', 'data-ico': live ? 'stop' : 'play' }),
 			E('span', {}, [
 				phase == 'disconnecting' ? _('Disconnecting')
 					: phase == 'connecting' ? _('Cancel')
@@ -536,7 +536,7 @@ return view.extend({
 		return api.card([
 			E('div', { 'class': 'ecycloud-status' }, [
 				E('div', { 'class': 'ecycloud-status-main' }, [
-					E('div', { 'class': 'ecycloud-badge ' + visual.cls }),
+					E('div', { 'class': 'ecycloud-badge ' + visual.cls }, busy ? [ api.spinner(42) ] : []),
 					E('div', { 'class': 'ecycloud-status-text' }, [
 						E('div', { 'class': 'ecycloud-status-label' }, [ visual.label ]),
 						this.durationNode

@@ -68,5 +68,9 @@ fi
 if [ ! -e /opt/ecycloud/lib/libmpv.so.1 ] && ! ldconfig -p 2>/dev/null | grep -q 'libmpv\.so'; then
     echo "缺少 libmpv，客户端无法启动，请用发行版包管理器安装 libmpv2 或 libmpv1" >&2
 fi
+# Flutter 引擎运行时才 dlopen，ldd 查不出来，缺了界面启动即中止
+if ! ldconfig -p 2>/dev/null | grep -q 'libGLESv2\.so\.2'; then
+    echo "缺少 libGLESv2.so.2，客户端无法启动，请用发行版包管理器安装提供它的包（Debian / Ubuntu 为 libgles2）" >&2
+fi
 
 echo "安装完成，可从桌面菜单启动 ECY Cloud。卸载：sudo $target/uninstall.sh（会询问是否删除数据）"
