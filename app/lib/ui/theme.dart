@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 
 import '../core/logger.dart';
@@ -31,6 +32,20 @@ class AppTheme {
   static const Color segmentDark = Color(0xFF2C2C2E);
 
   static const OutlinedBorder pillShape = StadiumBorder();
+  // 带内边距的卡片里的可点击行：行比内容区左右各宽出 tileInset、伸进卡片内边距，
+  // 行内容仍与卡片标题、按钮对齐。行自身的 contentPadding 须为 tileInset。
+  // 底色只填行自身的矩形，形状外扩画不出来，所以要让行本身变宽
+  static const EdgeInsets tileInset = EdgeInsets.symmetric(horizontal: 12);
+  static Widget bleedTile(Widget tile) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) => OverflowBox(
+      fit: OverflowBoxFit.deferToChild,
+      minWidth: box.maxWidth + tileInset.horizontal,
+      maxWidth: box.maxWidth + tileInset.horizontal,
+      child: tile,
+    ),
+  );
+  // 占满卡片整宽的分组行（Section）：悬停底色填满整行，首尾行由卡片圆角裁边
+  static const OutlinedBorder sectionRowShape = RoundedRectangleBorder();
 
   // 触控平台（Android/iOS）手指需要 48dp 触控目标，桌面用鼠标 32 即可。
   // 只放大触控盒，图标与文字的视觉尺寸不变。
@@ -460,6 +475,7 @@ class AppTheme {
         style: IconButton.styleFrom(iconSize: 20, shape: pillShape),
       ),
       listTileTheme: const ListTileThemeData(
+        shape: pillShape,
         minVerticalPadding: 6,
         horizontalTitleGap: 10,
       ),

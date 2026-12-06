@@ -419,8 +419,11 @@ html body .ecycloud-ui .ecycloud-login-remember.ecycloud-hidden {
 }
 
 .ecycloud-ui .ecycloud-login-tools {
-	justify-content: flex-end;
 	margin: -4px 0 20px;
+}
+
+.ecycloud-ui .ecycloud-login .ecycloud-login-remember.ecycloud-hidden + a.ecycloud-login-textbtn {
+	margin-left: auto;
 }
 
 .ecycloud-ui .ecycloud-login-links {
@@ -523,6 +526,11 @@ html body .ecycloud-ui .ecycloud-login-remember[aria-pressed="true"] .ecycloud-l
 	color: var(--ecy-primary);
 	text-decoration: none;
 	cursor: pointer;
+}
+
+.ecycloud-ui .ecycloud-login .ecycloud-login-textbtn:hover,
+.ecycloud-ui .ecycloud-login a.ecycloud-login-textbtn:hover {
+	text-decoration: underline;
 }
 
 .ecycloud-ui .ecycloud-login-legal {
@@ -1443,7 +1451,6 @@ body.dark .ecycloud-ui .ecycloud-node-check {
 .ecycloud-ui .ecycloud-ico[data-ico="south"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M19 15l-1.41-1.41L13 18.17V2h-2v16.17l-4.59-4.58L5 15l7 7z'/%3E%3C/svg%3E"); }
 .ecycloud-ui .ecycloud-ico[data-ico="memory"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M15 9H9v6h6V9zm-2 4h-2v-2h2v2zm8-2V9h-2V7c0-1.1-.9-2-2-2h-2V3h-2v2h-2V3H9v2H7c-1.1 0-2 .9-2 2v2H3v2h2v2H3v2h2v2c0 1.1.9 2 2 2h2v2h2v-2h2v2h2v-2h2c1.1 0 2-.9 2-2v-2h2v-2h-2v-2h2zm-4 6H7V7h10v10z'/%3E%3C/svg%3E"); }
 .ecycloud-ui .ecycloud-ico[data-ico="swap"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z'/%3E%3C/svg%3E"); }
-.ecycloud-ui .ecycloud-ico[data-ico="history"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z'/%3E%3C/svg%3E"); }
 .ecycloud-ui .ecycloud-ico[data-ico="chart"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm1 2.07c3.61.45 6.48 3.33 6.93 6.93H13V4.07zM4 12c0-4.06 3.07-7.44 7-7.93v15.87c-3.93-.49-7-3.87-7-7.94zm9 7.93V13h6.93c-.45 3.61-3.32 6.48-6.93 6.93z'/%3E%3C/svg%3E"); }
 .ecycloud-ui .ecycloud-ico[data-ico="tower"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M7.3 14.7l1.4-1.4C7.7 12.3 7 11.2 7 10c0-1.2.7-2.3 1.7-2.9L7.3 5.7C5.9 6.7 5 8.3 5 10s.9 3.3 2.3 4.3zM4.1 17.6l1.4-1.4C3.4 14.4 2 12.3 2 10c0-2.3 1.4-4.4 3.5-5.2L4.1 3.4C1.6 4.5 0 7.1 0 10c0 2.9 1.6 5.5 4.1 6.6zM20 10c0 2.3-1.4 4.4-3.5 5.2l1.4 1.4C20.4 15.5 22 12.9 22 10c0-2.9-1.6-5.5-4.1-6.6L16.5 4.8C18.6 5.6 20 7.7 20 10zm-3 0c0 1.2-.7 2.3-1.7 2.9l1.4 1.4C17.1 13.3 18 11.7 18 10s-.9-3.3-2.3-4.3l-1.4 1.4c1 .6 1.7 1.7 1.7 2.9zM12 10L8 18h3v4h2v-4h3l-4-8z'/%3E%3C/svg%3E"); }
 .ecycloud-ui .ecycloud-ico[data-ico="board"] { --ecy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M22 9V7h-2V5c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-2h2v-2h-2v-2h2v-2h-2V9h2zm-4 10H4V5h14v14zM6 13h5v4H6v-4zm6-6h4v3h-4V7zM6 7h5v5H6V7zm6 4h4v6h-4v-6z'/%3E%3C/svg%3E"); }
@@ -2670,7 +2677,7 @@ html body #main-content .ecycloud-ui .cbi-checkbox input[type="checkbox"]::after
 
 .ecycloud-ui .ecycloud-metrics {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	align-items: start;
 	gap: 10px 16px;
 }
@@ -3026,12 +3033,6 @@ body .ecycloud-ui .ecycloud-jump.is-danger {
 .ecycloud-ui .ecycloud-log.is-warning .ecycloud-log-msg { color: var(--ecy-warning); }
 .ecycloud-ui .ecycloud-log.is-debug .ecycloud-chip,
 .ecycloud-ui .ecycloud-log.is-debug .ecycloud-log-msg { color: var(--ecy-muted); }
-
-.ecycloud-ui .ecycloud-count {
-	flex: none;
-	color: var(--ecy-muted);
-	white-space: nowrap;
-}
 
 .ecycloud-ui .ecycloud-group {
 	border: 0;

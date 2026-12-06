@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"strconv"
@@ -44,6 +45,19 @@ type proxyEntry struct {
 	Enabled bool   `json:"enabled"`
 	Server  string `json:"server"`
 	Port    int    `json:"port"`
+}
+
+// 远程代理与仍有程序监听的本机代理都不算失效
+func (e proxyEntry) deadLocal() bool {
+	if ip := net.ParseIP(e.Server); !strings.EqualFold(e.Server, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return false
+	}
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(e.Server, strconv.Itoa(e.Port)), 500*time.Millisecond)
+	if err != nil {
+		return true
+	}
+	conn.Close()
+	return false
 }
 
 type serviceSnapshot struct {
@@ -85,6 +99,14 @@ func (p *proxyManager) set(port int, clientPID int, bypass []string) error {
 		added, err := captureSnapshot(fresh, clientPID)
 		if err != nil {
 			return err
+		}
+		// 内核待机时仍监听本端口，还原时分辨不出这是自己的残留，只能在记录时按关闭记
+		for _, service := range added.Services {
+			for index, proxy := range service.Proxies {
+				if proxy.Server == "127.0.0.1" && proxy.Port == port {
+					service.Proxies[index].Enabled = false
+				}
+			}
 		}
 		added.Services = append(snapshot.Services, added.Services...)
 		if err := saveSnapshot(added); err != nil {
@@ -221,7 +243,9 @@ func restoreEntry(service, setter, stateSetter string, entry proxyEntry) error {
 		}
 	}
 	state := "off"
-	if entry.Enabled {
+	if entry.Enabled && entry.deadLocal() {
+		logf("%s 原来的代理 %s:%d 已没有程序监听，按关闭还原", service, entry.Server, entry.Port)
+	} else if entry.Enabled {
 		state = "on"
 	}
 	if err := networksetup(stateSetter, service, state); err != nil {

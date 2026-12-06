@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/safe_url.dart';
 import '../../domain/config/local_template.dart';
+import '../../domain/platform/hotkey.dart';
 import '../../domain/platform/platform_service.dart';
 
 class AndroidPlatformService implements PlatformService {
@@ -102,6 +103,14 @@ class AndroidPlatformService implements PlatformService {
 
   @override
   Future<void> setTrayState(TrayState state) async {}
+
+  @override
+  Future<HotkeyRegistration> setHotkeys(
+    Map<HotkeyAction, Hotkey> hotkeys,
+  ) async => const HotkeyRegistration();
+
+  @override
+  Future<void> toggleWindow() async {}
 
   @override
   Future<void> setWindowDark({

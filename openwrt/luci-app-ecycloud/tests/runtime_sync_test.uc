@@ -67,6 +67,18 @@ setState('running', 'nodes updated');
 check(readJson(STATE_FILE).connected_at == since, '节点热更新不能重置连接计时');
 setState('stopped', '');
 check(readJson(STATE_FILE).connected_at == 0, '实际断开必须清除连接计时');
+setState('running', 'connected');
+const before = readJson(STATE_FILE).connected_at;
+now += 10;
+setState('recovering', 'core unreachable');
+setState('starting', 'loading rules');
+now += 10;
+setState('running', 'restored');
+check(readJson(STATE_FILE).connected_at == now && now > before, '内核意外断开后自动恢复，连接计时要从重连成功起重新计算');
+setState('stopped', '');
+setState('starting', 'connecting');
+setState('running', 'connected');
+check(readJson(STATE_FILE).connected_at == now, '断开后重新连接要从这次连上算起');
 
 testState.files['/proc/41/cmdline'] = '/usr/libexec/mihomo\0-d\0/etc/ecycloud/run/fixture-session\0';
 let requests = [];

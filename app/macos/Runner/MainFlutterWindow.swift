@@ -17,6 +17,7 @@ class MainFlutterWindow: NSWindow {
       Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
       as? String ?? ""
     self.title = "ECY Cloud \(version)"
+    self.titleVisibility = .hidden
 
     self.setContentSize(Self.restoredSize())
     self.center()

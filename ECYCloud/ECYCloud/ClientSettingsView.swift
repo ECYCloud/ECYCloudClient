@@ -17,6 +17,9 @@ struct ClientSettingsView: View {
     @State private var kernelStatus: String?
     @State private var kernelChecked = false
     @State private var pendingRegion: String?
+    #if os(macOS)
+    @State private var showHotkeys = false
+    #endif
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
     #if os(macOS)
@@ -108,6 +111,20 @@ struct ClientSettingsView: View {
                     #if os(macOS)
                     Divider()
                     Toggle(L10n.t("关闭窗口时最小化到托盘"), isOn: $preferences.closeToTray).toggleStyle(ProductToggleStyle()).padding(rowInsets)
+                    Divider()
+                    Button { showHotkeys = true } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L10n.t("快捷键"))
+                                let failures = MacHotkeyCenter.shared.failures.count
+                                if failures > 0 {
+                                    Text(L10n.t("有 {0} 个快捷键未能注册，请点击查看", [String(failures)])).font(.system(size: 12)).foregroundStyle(colors.danger)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            ProductGlyph(name: "chevron_right", size: 24).foregroundStyle(colors.secondary)
+                        }.padding(rowInsets).contentShape(Rectangle()).productHoverLayer(Rectangle())
+                    }.buttonStyle(.productPlain)
                     #endif
                     if session.connection != nil {
                         Divider()
@@ -170,7 +187,11 @@ struct ClientSettingsView: View {
                             #endif
                         }
                         Spacer(minLength: 0)
+                        #if os(macOS)
+                        Text(L10n.t("{0}（{1}）", [ClientRelease.currentVersion, "Apple Swift"]))
+                        #else
                         Text(ClientRelease.currentVersion)
+                        #endif
                     }.padding(rowInsets)
                     Divider()
                     refreshRow(.app, L10n.t("检查更新"), appStatus ?? L10n.t("尚未检查"), help: L10n.t("检查客户端更新"), trailing: releaseLink) {
@@ -237,6 +258,7 @@ struct ClientSettingsView: View {
             NetworkSegmentsEditor(session: session, routes: segments == true) { toast = $0 }
         }
         #if os(macOS)
+        .navigationDestination(isPresented: $showHotkeys) { MacHotkeysPage(session: session) }
         .onChange(of: scenePhase) { _, value in if value == .active { macSettings.refresh() } }
         #endif
     }

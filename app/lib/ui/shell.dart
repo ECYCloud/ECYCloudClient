@@ -28,6 +28,7 @@ import 'shell_navigator.dart';
 import 'widgets/announcement_dialog.dart';
 import 'widgets/app_header.dart';
 import 'widgets/app_sidebar.dart';
+import 'widgets/status_tint_icon.dart';
 import 'widgets/page_header.dart';
 import 'widgets/profile_format_dialog.dart';
 import 'widgets/update_progress_bar.dart';
@@ -179,6 +180,7 @@ class _ShellState extends State<Shell> {
                 ) ...<Widget>[
                   if (i > _mobilePinnedCount) const Divider(),
                   ListTile(
+                    shape: AppTheme.sectionRowShape,
                     leading: Icon(_destinations[i].icon, size: 20),
                     title: Text(L10n.t(_destinations[i].label)),
                     trailing: const Icon(Icons.chevron_right),
@@ -283,18 +285,20 @@ class _ShellState extends State<Shell> {
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
                                 for (final OnlineDevice device in devices)
-                                  RadioListTile<String>(
-                                    value: device.deviceId,
-                                    contentPadding: EdgeInsets.zero,
-                                    title: Text(
-                                      device.device.isEmpty
-                                          ? device.deviceId
-                                          : device.device,
-                                    ),
-                                    subtitle: Text(
-                                      device.location.isEmpty
-                                          ? device.ip
-                                          : '${device.ip} · ${device.location}',
+                                  AppTheme.bleedTile(
+                                    RadioListTile<String>(
+                                      value: device.deviceId,
+                                      contentPadding: AppTheme.tileInset,
+                                      title: Text(
+                                        device.device.isEmpty
+                                            ? device.deviceId
+                                            : device.device,
+                                      ),
+                                      subtitle: Text(
+                                        device.location.isEmpty
+                                            ? device.ip
+                                            : '${device.ip} · ${device.location}',
+                                      ),
                                     ),
                                   ),
                               ],
@@ -547,10 +551,14 @@ class _ShellState extends State<Shell> {
           ],
         );
 
+        final ConnectionController connection = AppScope.of(context).connection;
         // 底栏由 Scaffold 自己吃系统手势区；宽屏没有底栏，SafeArea 要包底。
         // 顶栏必须包：Android / 鸿蒙 edge-to-edge 下内容会画进状态栏。
         return ListenableBuilder(
-          listenable: AppScope.of(context).auth,
+          listenable: Listenable.merge(<Listenable>[
+            AppScope.of(context).auth,
+            connection,
+          ]),
           builder: (BuildContext context, Widget? _) {
             final bool ticketUnread = AppScope.of(context)
                 .auth
@@ -574,6 +582,7 @@ class _ShellState extends State<Shell> {
                               AppSidebar(
                                 selectedIndex: _index,
                                 onSelected: _goToTab,
+                                statusTint: statusTintOf(connection.trayState),
                                 items: <AppSidebarItem>[
                                   for (int i = 0; i < _destinations.length; i++)
                                     AppSidebarItem(

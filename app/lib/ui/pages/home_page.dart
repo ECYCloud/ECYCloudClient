@@ -162,7 +162,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 10),
                     _ProxyToggles(connection: connection),
                     const SizedBox(height: 10),
-                    _Pair(
+                    CardPair(
                       left: _TrafficCard(connection: connection, upload: true),
                       right: _TrafficCard(
                         connection: connection,
@@ -205,82 +205,6 @@ Widget? _sessionExpiryNotice(BuildContext context, DateTime? expiresAt) {
       ),
     ),
   );
-}
-
-class _Pair extends StatelessWidget {
-  const _Pair({required this.left, required this.right, this.stackedSeparator});
-
-  final Widget left;
-  final Widget right;
-  final Widget? stackedSeparator;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (BuildContext context, BoxConstraints constraints) {
-      if (constraints.maxWidth < 660) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            left,
-            stackedSeparator ?? const SizedBox(height: 10),
-            right,
-          ],
-        );
-      }
-
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(child: left),
-          const SizedBox(width: 10),
-          Expanded(child: right),
-        ],
-      );
-    },
-  );
-}
-
-class _Grid extends StatelessWidget {
-  const _Grid({required this.children, required this.columns});
-
-  final List<Widget> children;
-  final int columns;
-  final double rowSpacing = 10;
-  final double columnSpacing = 16;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Widget> rows = <Widget>[];
-
-    for (int start = 0; start < children.length; start += columns) {
-      final List<Widget> cells = <Widget>[];
-      for (int column = 0; column < columns; column++) {
-        final int index = start + column;
-        if (column > 0) {
-          cells.add(SizedBox(width: columnSpacing));
-        }
-        cells.add(
-          Expanded(
-            child: index < children.length
-                ? children[index]
-                : const SizedBox.shrink(),
-          ),
-        );
-      }
-
-      if (rows.isNotEmpty) {
-        rows.add(SizedBox(height: rowSpacing));
-      }
-      rows.add(
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: cells),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
-    );
-  }
 }
 
 class _ConnectionCard extends StatelessWidget {
@@ -1022,7 +946,7 @@ class _TrafficRankCardState extends State<_TrafficRankCard> {
           const SizedBox(height: 12),
           ShellListenableBuilder(
             listenable: widget.connection.statsUpdates,
-            builder: (BuildContext context, _) => _Pair(
+            builder: (BuildContext context, _) => CardPair(
               left: _RankList(
                 title: L10n.t('策略组'),
                 icon: NodeLabels.groupIcon(selectable: true),
@@ -1166,11 +1090,12 @@ class _KernelCard extends StatelessWidget {
     title: L10n.t('内核状态'),
     child: ShellListenableBuilder(
       listenable: connection.statsUpdates,
-      builder: (BuildContext context, _) => LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) => _Grid(
-          columns: constraints.maxWidth < 460 ? 2 : 3,
-          children: _metrics(),
-        ),
+      builder: (BuildContext context, _) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: <Widget>[
+          for (final Widget metric in _metrics()) Expanded(child: metric),
+        ],
       ),
     ),
   );
@@ -1179,8 +1104,6 @@ class _KernelCard extends StatelessWidget {
     final KernelStats stats = connection.stats;
     final bool live = connection.state == ConnectionPhase.connected;
 
-    // 内核只统计活跃连接，入站与出站是同一条连接的两端，两个数值天然相等，
-    // 所以这里给的是「活跃」与客户端按快照差分留下的「已关闭」
     return <Widget>[
       MetricTile(
         icon: Icons.memory,
@@ -1192,11 +1115,6 @@ class _KernelCard extends StatelessWidget {
         label: L10n.t('活跃连接'),
         value: live ? '${stats.connections}' : '—',
         color: live && stats.connections > 0 ? AppTheme.success : null,
-      ),
-      MetricTile(
-        icon: Icons.history,
-        label: L10n.t('已关闭连接'),
-        value: live ? '${connection.closedConnections.length}' : '—',
       ),
     ];
   }
@@ -1390,7 +1308,7 @@ class _CurrentNodeCardState extends State<_CurrentNodeCard> {
             ),
           ),
           const SizedBox(height: 10),
-          _Pair(
+          CardPair(
             left: _LabeledDropdown(
               label: L10n.t('策略组'),
               builder: (double width) => OptionDropdown<String>(

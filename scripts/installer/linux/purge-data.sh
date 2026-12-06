@@ -30,6 +30,15 @@ clear_user_tree() {
     [ -d "$home" ] || return 0
     rm -rf "$home/.config/ECYCloud"
     rm -f "$home/.config/autostart/com.ecycloud.client.desktop"
+    # 客户端在 Wayland 下为任务栏状态色写的隐藏条目与图标、KDE 下的同名条目，以及 GNOME 下的同名换色图标
+    rm -f "$home/.local/share/applications/com.ecycloud.client.desktop"
+    for variant in proxy tun; do
+        rm -f "$home/.local/share/applications/com.ecycloud.client.$variant.desktop" \
+            "$home/.local/share/icons/hicolor/256x256/apps/com.ecycloud.client.$variant.png"
+    done
+    for size in 16 32 48 64 128 256; do
+        rm -f "$home/.local/share/icons/hicolor/${size}x${size}/apps/com.ecycloud.client.png"
+    done
     uid="$(id -u "$login" 2>/dev/null)" || return 0
     if [ -n "$uid" ] && [ -S "/run/user/$uid/bus" ] && command -v secret-tool >/dev/null 2>&1; then
         bus="unix:path=/run/user/$uid/bus"

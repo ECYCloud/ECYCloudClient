@@ -514,9 +514,6 @@ msgstr ""
 msgid "Active connections"
 msgstr ""
 
-msgid "Closed connections"
-msgstr ""
-
 msgid "Traffic usage"
 msgstr ""
 
@@ -571,9 +568,6 @@ msgstr ""
 msgid "Take over all forwarded traffic"
 msgstr ""
 
-msgid "%d entries"
-msgstr ""
-
 msgid "Search log content"
 msgstr ""
 
@@ -583,13 +577,10 @@ msgstr ""
 msgid "Connect to see connection details"
 msgstr ""
 
-msgid "All %d"
+msgid "Active"
 msgstr ""
 
-msgid "Active %d"
-msgstr ""
-
-msgid "Closed %d"
+msgid "Closed"
 msgstr ""
 
 msgid "Closed · %s"

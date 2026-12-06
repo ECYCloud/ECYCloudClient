@@ -252,11 +252,18 @@ struct ClientHomeView: View {
         }
     }
 
+    private var productLogo: Image {
+        #if os(macOS)
+        if let logo = MacStatusIcon.shared.productLogo { return Image(nsImage: logo) }
+        #endif
+        return Image("ProductLogo")
+    }
+
     private var sidebar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Image("ProductLogo").resizable().scaledToFit().frame(width: 24, height: 24)
+                    productLogo.resizable().scaledToFit().frame(width: 24, height: 24)
                         .accessibilityHidden(true)
                     Text("ECY Cloud").font(.system(size: 22, weight: .semibold)).tracking(-0.66).lineLimit(1)
                 }

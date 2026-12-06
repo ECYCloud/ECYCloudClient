@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Cocoa
 import FlutterMacOS
 import Security
@@ -46,6 +47,9 @@ final class PlatformChannel: NSObject, NSMenuDelegate, NSWindowDelegate {
   private lazy var appIcon: NSImage? =
     NSImage(named: "AppIcon") ?? NSApp.applicationIconImage
   private var customCursors: [String: NSCursor] = [:]
+  private var hotkeys: [EventHotKeyRef] = []
+  private var hotkeyActions: [String] = []
+  private var hotkeyHandler: EventHandlerRef?
 
   init(messenger: FlutterBinaryMessenger, window: NSWindow) {
     channel = FlutterMethodChannel(
@@ -124,6 +128,15 @@ final class PlatformChannel: NSObject, NSMenuDelegate, NSWindowDelegate {
         applyWindowAppearance(dark)
       }
       applyStatusIcons()
+      result(nil)
+    case "hotkey.set":
+      guard let arguments = call.arguments as? [[String: Any]] else {
+        result(FlutterError(code: "argument", message: "缺少参数", details: nil))
+        return
+      }
+      result(setHotkeys(arguments))
+    case "window.toggle":
+      toggleMainWindow()
       result(nil)
     case "window.setDark":
       guard let arguments = call.arguments as? [String: Any],
@@ -425,23 +438,25 @@ final class PlatformChannel: NSObject, NSMenuDelegate, NSWindowDelegate {
     guard want != iconTint else { return }
     iconTint = want
 
-    let hue: CGFloat? = want == 2 ? 145 : (want == 1 ? 28 : nil)
+    let target = want == 0 ? nil : tintColor(want)
     if let source = NSImage(named: "MenuBarIcon") ?? appIcon,
-      let image = statusIcon(source, points: Self.menuBarIconSize, targetHue: hue)
+      let image = statusIcon(source, points: Self.menuBarIconSize, target: target)
     {
       image.accessibilityDescription = appDisplayName
       statusItem?.button?.image = image
     }
-    if let hue = hue, let source = appIcon {
+    if let target = target, let source = appIcon {
       NSApp.applicationIconImage = statusIcon(
-        source, points: Self.dockIconSize, targetHue: hue)
+        source, points: Self.dockIconSize, target: target)
     } else {
       // 还原程序坞图标只能写 nil，赋回自己读出来的那张不还原
       NSApp.applicationIconImage = nil
     }
   }
 
-  private func statusIcon(_ source: NSImage, points: CGFloat, targetHue: CGFloat?)
+  private func statusIcon(
+    _ source: NSImage, points: CGFloat, target: (CGFloat, CGFloat, CGFloat)?
+  )
     -> NSImage?
   {
     let pixels = Int(points * 2)
@@ -466,8 +481,8 @@ final class PlatformChannel: NSObject, NSMenuDelegate, NSWindowDelegate {
     source.draw(
       in: NSRect(x: 0, y: 0, width: CGFloat(pixels), height: CGFloat(pixels)))
     NSGraphicsContext.restoreGraphicsState()
-    if let targetHue = targetHue {
-      recolor(rep, targetHue: targetHue)
+    if let target = target {
+      recolor(rep, target: target)
     }
     // rep 是 2 倍像素，尺寸按点写回，否则菜单栏与程序坞会按像素当点画得过大
     rep.size = NSSize(width: points, height: points)
@@ -476,21 +491,30 @@ final class PlatformChannel: NSObject, NSMenuDelegate, NSWindowDelegate {
     return image
   }
 
-  /// 与 Windows / Linux 同一套判据：只把蓝色系像素改成目标色相，保留饱和度与明度，
-  /// 白底与白色字形不动
-  private func recolor(_ rep: NSBitmapImageRep, targetHue: CGFloat) {
+  // 状态色是标准橙 #FF9500（系统代理）与标准绿 #34C759（TUN），各端一致；明度按主图蓝色的
+  // 中位明度平移，原图渐变保留，主色正好落在标准色上
+  private static let iconBaseLightness: CGFloat = 0.516
+
+  private func tintColor(_ want: Int) -> (CGFloat, CGFloat, CGFloat) {
+    want == 2 ? rgbToHsl(0x34 / 255, 0xC7 / 255, 0x59 / 255) : rgbToHsl(1, 0x95 / 255, 0)
+  }
+
+  private func recolor(_ rep: NSBitmapImageRep, target: (CGFloat, CGFloat, CGFloat)) {
     guard let pixels = rep.bitmapData else { return }
     for index in 0..<(rep.pixelsWide * rep.pixelsHigh) {
       let pixel = pixels + index * 4
       if pixel[3] == 0 {
         continue
       }
-      let (hue, saturation, lightness) = rgbToHsl(
-        CGFloat(pixel[0]) / 255, CGFloat(pixel[1]) / 255, CGFloat(pixel[2]) / 255)
+      let source = (
+        CGFloat(pixel[0]) / 255, CGFloat(pixel[1]) / 255, CGFloat(pixel[2]) / 255
+      )
+      let (hue, saturation, lightness) = rgbToHsl(source.0, source.1, source.2)
       if saturation <= 0.12 || hue < 170 || hue > 270 {
         continue
       }
-      let (red, green, blue) = hslToRgb(targetHue, saturation, lightness)
+      let (red, green, blue) = hslToRgb(
+        target.0, target.1, min(max(lightness + target.2 - Self.iconBaseLightness, 0), 1))
       pixel[0] = UInt8((red * 255).rounded())
       pixel[1] = UInt8((green * 255).rounded())
       pixel[2] = UInt8((blue * 255).rounded())
@@ -557,6 +581,84 @@ final class PlatformChannel: NSObject, NSMenuDelegate, NSWindowDelegate {
       return p + (q - p) * (2.0 / 3.0 - t) * 6
     }
     return p
+  }
+
+  private func setHotkeys(_ wanted: [[String: Any]]) -> [String] {
+    hotkeys.forEach { UnregisterEventHotKey($0) }
+    hotkeys = []
+    hotkeyActions = []
+    if hotkeyHandler == nil {
+      var spec = EventTypeSpec(
+        eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+      InstallEventHandler(
+        GetApplicationEventTarget(),
+        { _, event, context in
+          var id = EventHotKeyID()
+          GetEventParameter(
+            event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+            nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+          Unmanaged<PlatformChannel>.fromOpaque(context!).takeUnretainedValue()
+            .onHotkey(Int(id.id))
+          return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &hotkeyHandler)
+    }
+
+    var symbolic: Unmanaged<CFArray>?
+    let system =
+      CopySymbolicHotKeys(&symbolic) == noErr
+      ? symbolic?.takeRetainedValue() as? [[String: Any]] ?? [] : []
+    var failed: [String] = []
+    for hotkey in wanted {
+      guard let action = hotkey["action"] as? String,
+        let modifiers = intArg(hotkey["modifiers"]),
+        let code = intArg(hotkey["code"])
+      else { continue }
+      // Dart 侧 Hotkey 的修饰键位：1 Ctrl、2 Alt、4 Shift、8 ⌘
+      let flags =
+        (modifiers & 1 != 0 ? controlKey : 0) | (modifiers & 2 != 0 ? optionKey : 0)
+        | (modifiers & 4 != 0 ? shiftKey : 0) | (modifiers & 8 != 0 ? cmdKey : 0)
+      // 系统快捷键（聚焦搜索、截屏等）优先于程序注册的热键且注册不报错，只能先查表
+      let taken = system.contains {
+        $0[kHISymbolicHotKeyEnabled as String] as? Bool == true
+          && $0[kHISymbolicHotKeyCode as String] as? Int == code
+          && $0[kHISymbolicHotKeyModifiers as String] as? Int == flags
+      }
+      var reference: EventHotKeyRef?
+      if !taken,
+        RegisterEventHotKey(
+          UInt32(code), UInt32(flags),
+          EventHotKeyID(signature: OSType(0x4543_5943), id: UInt32(hotkeyActions.count)),
+          GetApplicationEventTarget(), 0, &reference) == noErr, let reference = reference
+      {
+        hotkeys.append(reference)
+      } else {
+        failed.append(action)
+      }
+      hotkeyActions.append(action)
+    }
+    return failed
+  }
+
+  private func onHotkey(_ index: Int) {
+    guard hotkeyActions.indices.contains(index) else { return }
+    if hotkeyActions[index] != "window" {
+      emitTrayAction(hotkeyActions[index])
+    } else {
+      toggleMainWindow()
+    }
+  }
+
+  private func toggleMainWindow() {
+    if let window = window, window.isVisible, !window.isMiniaturized, NSApp.isActive {
+      if closeToTray, statusItem != nil {
+        window.orderOut(nil)
+      } else {
+        window.miniaturize(nil)
+      }
+    } else {
+      window?.deminiaturize(nil)
+      restoreMainWindow()
+    }
   }
 
   func restoreMainWindow() {

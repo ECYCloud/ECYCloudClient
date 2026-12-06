@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../core/logger.dart';
 import '../../core/safe_url.dart';
 import '../../domain/config/local_template.dart';
+import '../../domain/platform/hotkey.dart';
 import '../../domain/platform/platform_service.dart';
 
 abstract class UnixPlatformService implements PlatformService {
@@ -20,6 +21,7 @@ abstract class UnixPlatformService implements PlatformService {
   static const Map<String, TrayAction> _trayActions = <String, TrayAction>{
     'connect': TrayAction.connect,
     'disconnect': TrayAction.disconnect,
+    'toggle': TrayAction.toggle,
     'system_proxy': TrayAction.toggleSystemProxy,
     'tun': TrayAction.toggleTun,
     'mode_rule': TrayAction.modeRule,
@@ -118,6 +120,37 @@ abstract class UnixPlatformService implements PlatformService {
   Future<void> setTrayState(TrayState state) async {
     await channel.invokeMethod<void>('tray.state', state.toJson());
   }
+
+  // macOS 与 X11 只回没注册上的动作列表；Wayland 门户另带系统实际使用的键位
+  @override
+  Future<HotkeyRegistration> setHotkeys(
+    Map<HotkeyAction, Hotkey> hotkeys,
+  ) async {
+    final Object? reply = await channel.invokeMethod<Object?>(
+      'hotkey.set',
+      <Map<String, dynamic>>[
+        for (final MapEntry<HotkeyAction, Hotkey> entry in hotkeys.entries)
+          entry.value.toNative(entry.key),
+      ],
+    );
+    final Object? failed = reply is Map ? reply['failed'] : reply;
+    final Object? replaced = reply is Map ? reply['replaced'] : null;
+    return HotkeyRegistration(
+      failed: <HotkeyAction>{
+        if (failed is List) ...failed.map(HotkeyAction.byId).nonNulls,
+      },
+      replaced: <HotkeyAction, String>{
+        if (replaced is Map)
+          for (final MapEntry<Object?, Object?> entry in replaced.entries)
+            if (HotkeyAction.byId(entry.key) case final HotkeyAction action)
+              action: '${entry.value}',
+      },
+      declined: reply is Map && reply['declined'] == true,
+    );
+  }
+
+  @override
+  Future<void> toggleWindow() => channel.invokeMethod<void>('window.toggle');
 
   @override
   Future<void> setWindowDark({

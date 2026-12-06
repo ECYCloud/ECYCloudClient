@@ -7,6 +7,8 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
     show AppLifecycleState, ThemeMode, WidgetsBinding, WidgetsBindingObserver;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent;
 
 import '../core/app_paths.dart';
 import '../core/logger.dart';
@@ -30,6 +32,7 @@ import '../domain/kernel/clash_api_client.dart';
 import '../domain/kernel/kernel_controller.dart';
 import '../domain/kernel/kernel_update.dart';
 import '../domain/kernel/node_speed_tester.dart';
+import '../domain/platform/hotkey.dart';
 import '../domain/platform/platform_service.dart';
 import '../l10n/app_language.dart';
 import '../l10n/l10n.dart';
@@ -200,6 +203,7 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void>? _adoption;
   String _configRevision = '';
   DateTime? _connectedAt;
+  DateTime? _droppedAt;
 
   List<ProxyGroup> _groups = const <ProxyGroup>[];
   List<ProxyNode> _nodes = const <ProxyNode>[];
@@ -285,6 +289,7 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
   AppSettings get settings => _settings;
 
   ConnectionPhase get state => _state;
+  TrayState? get trayState => _trayState;
 
   String? get error => _error;
   bool get panelOffline => _panelOffline;
@@ -1245,7 +1250,127 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
     if (_platform.supportsTray) {
       await _platform.setCloseToTray(enabled: _settings.closeToTray);
       _syncTray();
+      // Wayland 门户要等用户在系统确认框里点过才应答，不能挡住启动与保存设置
+      unawaited(resumeHotkeys());
     }
+  }
+
+  Map<HotkeyAction, Hotkey>? _registeredHotkeys;
+  bool _registeredGlobal = true;
+  // 关掉全局快捷键后由窗口自己听键：只有窗口在前台、拿到键盘焦点时才会触发
+  Map<HotkeyAction, Hotkey> _localHotkeys = const <HotkeyAction, Hotkey>{};
+  bool _listeningLocally = false;
+  HotkeyRegistration _hotkeyRegistration = const HotkeyRegistration();
+  int _hotkeyRequests = 0;
+  bool _hotkeysDeclined = false;
+
+  HotkeyRegistration get hotkeyRegistration => _hotkeyRegistration;
+
+  // 本次运行里系统未允许全局快捷键、已自动改为只在窗口内生效
+  bool get hotkeysDeclined => _hotkeysDeclined;
+
+  Future<HotkeyRegistration> _registerHotkeys(
+    Map<HotkeyAction, Hotkey> hotkeys,
+  ) async {
+    _hotkeyRequests++;
+    final bool global = _settings.hotkeysGlobal;
+    _registeredHotkeys = hotkeys;
+    _registeredGlobal = global;
+    _localHotkeys = global ? const <HotkeyAction, Hotkey>{} : hotkeys;
+    if (_localHotkeys.isNotEmpty != _listeningLocally) {
+      _listeningLocally = _localHotkeys.isNotEmpty;
+      if (_listeningLocally) {
+        HardwareKeyboard.instance.addHandler(_onLocalHotkey);
+      } else {
+        HardwareKeyboard.instance.removeHandler(_onLocalHotkey);
+      }
+    }
+    try {
+      return await _platform.setHotkeys(
+        global ? hotkeys : const <HotkeyAction, Hotkey>{},
+      );
+    } on Object catch (e) {
+      Logger.instance.warn(_source, '注册全局快捷键失败: $e');
+      return HotkeyRegistration(failed: hotkeys.keys.toSet());
+    }
+  }
+
+  bool _onLocalHotkey(KeyEvent event) {
+    final HotkeyKey? key = HotkeyKey.of(event.physicalKey);
+    if (event is! KeyDownEvent || key == null) {
+      return false;
+    }
+    final HardwareKeyboard keyboard = HardwareKeyboard.instance;
+    final Hotkey pressed = Hotkey(
+      modifiers:
+          (keyboard.isControlPressed ? Hotkey.control : 0) |
+          (keyboard.isAltPressed ? Hotkey.alt : 0) |
+          (keyboard.isShiftPressed ? Hotkey.shift : 0) |
+          (keyboard.isMetaPressed ? Hotkey.meta : 0),
+      key: key,
+    );
+    for (final MapEntry<HotkeyAction, Hotkey> entry in _localHotkeys.entries) {
+      if (entry.value == pressed) {
+        final TrayAction? action = entry.key.trayAction;
+        if (action == null) {
+          unawaited(_platform.toggleWindow());
+        } else {
+          _onTrayAction(action);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 录入新键位前先全部注销：已注册的组合键会被系统截走，界面收不到按键
+  Future<void> suspendHotkeys() =>
+      _registerHotkeys(const <HotkeyAction, Hotkey>{});
+
+  Future<void> resumeHotkeys() async {
+    if (_registeredGlobal == _settings.hotkeysGlobal &&
+        mapEquals(_registeredHotkeys, _settings.hotkeys)) {
+      return;
+    }
+    final Future<HotkeyRegistration> pending = _registerHotkeys(
+      _settings.hotkeys,
+    );
+    final int request = _hotkeyRequests;
+    final HotkeyRegistration registration = await pending;
+    // 等应答期间又注册过别的键位时，这份结果已经过时
+    if (request != _hotkeyRequests) {
+      return;
+    }
+    // 系统不给注册时改为只在窗口内生效：用户拒绝后不再每次启动弹框，也不会一个都用不了
+    if (registration.declined && _settings.hotkeysGlobal) {
+      _hotkeysDeclined = true;
+      await updateSettings(_settings.copyWith(hotkeysGlobal: false));
+      return;
+    }
+    if (_settings.hotkeysGlobal) {
+      _hotkeysDeclined = false;
+    }
+    _hotkeyRegistration = registration;
+    notifyListeners();
+  }
+
+  /// 键位被系统或其它程序占用、或系统未予确认时返回 false 且不保存
+  Future<bool> setHotkey(HotkeyAction action, Hotkey? hotkey) async {
+    final Map<HotkeyAction, Hotkey> next = <HotkeyAction, Hotkey>{
+      ..._settings.hotkeys,
+    };
+    if (hotkey == null) {
+      next.remove(action);
+    } else {
+      next[action] = hotkey;
+    }
+    final HotkeyRegistration registration = await _registerHotkeys(next);
+    if (registration.failed.contains(action)) {
+      return false;
+    }
+    _hotkeyRegistration = registration;
+    await updateSettings(_settings.copyWith(hotkeys: next));
+    return true;
   }
 
   void _syncTray() {
@@ -2605,11 +2730,22 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
       _scheduleStatsRefresh();
     }
 
-    _connectedAt = _takeover ? (_connectedAt ?? DateTime.now()) : null;
+    // 意外断开后重连成功按新连接重新计时，其余重启接着原来的时间
+    final DateTime? droppedAt = _droppedAt;
+    _connectedAt = _takeover
+        ? (droppedAt == null ? (_connectedAt ?? DateTime.now()) : DateTime.now())
+        : null;
     _commitRemote();
     _remoteFailed = false;
     _restartAttempt = 0;
     _persistRestart = false;
+    if (droppedAt != null && _takeover) {
+      _droppedAt = null;
+      Logger.instance.warn(
+        _source,
+        '意外断开 ${DateTime.now().difference(droppedAt).inSeconds} 秒后已恢复连接',
+      );
+    }
     _setState(
       _takeover ? ConnectionPhase.connected : ConnectionPhase.disconnected,
       error: null,
@@ -4182,9 +4318,14 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
-    _scheduleRestart(
-      L10n.message(status.message ?? '内核异常退出（退出码 ${status.exitCode ?? ''}）'),
+    final String reason = L10n.message(
+      status.message ?? '内核异常退出（退出码 ${status.exitCode ?? ''}）',
     );
+    if (_takeover) {
+      _droppedAt ??= DateTime.now();
+      Logger.instance.warn(_source, '连接意外断开：$reason');
+    }
+    _scheduleRestart(reason);
   }
 
   // 等待期间状态留在 connecting：既让界面显示进度，也挡住 startStandby 抢走 generation
@@ -4342,6 +4483,7 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (!restarting || !_takeover) {
       _connectedAt = null;
+      _droppedAt = null;
     }
     if (stopError != null) {
       throw stopError;
@@ -4705,6 +4847,7 @@ class ConnectionController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_kernelStatusSubscription.cancel());
     unawaited(_kernelLogSubscription.cancel());
     unawaited(_trayActionSubscription?.cancel());
+    HardwareKeyboard.instance.removeHandler(_onLocalHotkey);
     _restartTimer?.cancel();
     _autoConnectTimer?.cancel();
     _proxyRefreshTimer?.cancel();

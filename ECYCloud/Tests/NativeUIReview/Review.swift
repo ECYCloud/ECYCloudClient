@@ -166,6 +166,10 @@ struct ReviewFailure: Error { let message: String }
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 800), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "ECYCloud 离线界面验收"; window.isReleasedWhenClosed = false; window.contentView = view
             window.center(); window.makeKeyAndOrderFront(nil); NSApplication.shared.activate(ignoringOtherApps: true)
+            // 生产端由 MenuBarExtra 显示 MacStatusIcon 的菜单栏图标；这里没有 App 场景，用状态项跟随同一张图
+            MacStatusIcon.shared.start(session)
+            statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            followMenuBarImage()
             while window.isVisible { try await Task.sleep(for: .milliseconds(200)) }
             return
         }
@@ -296,6 +300,12 @@ struct ReviewFailure: Error { let message: String }
         }
     }
 
+    static var statusItem: NSStatusItem?
+    static func followMenuBarImage() {
+        statusItem?.button?.image = withObservationTracking { MacStatusIcon.shared.menuBarImage } onChange: {
+            Task { @MainActor in followMenuBarImage() }
+        }
+    }
     // 交互验收：ECY_UI_FLOW="宽x高 light|dark|click x y|wait 秒|shot 名称"，坐标为视图左上角起的点。
     // 只向离屏窗口投递鼠标事件，不操作系统界面；调用方须避开「连接」与模式切换。
     static func interact(session: ClientSession, defaults: UserDefaults, output: URL, flow: String) async throws {

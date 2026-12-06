@@ -61,17 +61,13 @@ return view.extend({
 			}, status);
 
 			if (!api.signedIn(status))
-				return { status: status, groups: [], connections: [] };
+				return { status: status, groups: [] };
 
-			return Promise.all([
-				api.groups().catch(function() { return { groups: [] }; }),
-				api.connections('', '', 1, 1).catch(function() { return { connections: [] }; })
-			]).then(function(extra) {
+			return api.groups().catch(function() { return { groups: [] }; }).then(function(reply) {
 				return {
 					status: status,
-					groups: extra[0].groups || [],
-					flag_regex: extra[0].flag_regex || '',
-					connections: extra[1].connections || []
+					groups: reply.groups || [],
+					flag_regex: reply.flag_regex || ''
 				};
 			});
 		});
@@ -131,8 +127,7 @@ return view.extend({
 		this.cache = {
 			status: status,
 			groups: reply.groups || [],
-			flag_regex: reply.flag_regex || '',
-			connections: reply.connections || []
+			flag_regex: reply.flag_regex || ''
 		};
 		this.warmFlags();
 		this.armDelayPoll(this.cache.groups);
@@ -143,7 +138,7 @@ return view.extend({
 
 		if (status.session.logged_in) {
 			this.showLogin(false);
-			this.tickTraffic(this.cache.connections, status.running, api.rankSkip(status));
+			this.tickTraffic(status.running, api.rankSkip(status));
 			dom.content(this.body, this.renderHome());
 			this.armAnnounce();
 			return;
@@ -327,7 +322,7 @@ return view.extend({
 			this.pollAnnounce();
 	},
 
-	tickTraffic: function(connections, running, skip) {
+	tickTraffic: function(running, skip) {
 		var stats = (this.cache && this.cache.status && this.cache.status.statistics) || {};
 		var traffic = this.traffic || { historyUp: [], historyDown: [] };
 		var now = +(stats.at || 0) * 1000;
@@ -884,7 +879,6 @@ return view.extend({
 
 	renderKernel: function(status) {
 		var live = api.phase(status) == 'connected';
-		var closed = api.closedConnections();
 		var active = status.traffic.connections || 0;
 
 		function metric(icon, label, value, liveValue) {
@@ -899,8 +893,7 @@ return view.extend({
 
 		return api.section('board', _('Kernel status'), E('div', { 'class': 'ecycloud-metrics' }, [
 			metric('memory', _('Memory'), live ? api.bytes(status.memory) : '—'),
-			metric('swap', _('Active connections'), live ? String(active) : '—', live && active > 0),
-			metric('history', _('Closed connections'), live ? String(closed) : '—')
+			metric('swap', _('Active connections'), live ? String(active) : '—', live && active > 0)
 		]));
 	},
 

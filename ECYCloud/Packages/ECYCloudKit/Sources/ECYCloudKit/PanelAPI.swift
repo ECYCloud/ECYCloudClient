@@ -212,7 +212,7 @@ public struct PanelAPI: Sendable {
 
     // macOS 另有 Flutter 客户端，分号后标明实现
     private var userAgent: String {
-        "ECYCloud/\(device.version.replacingOccurrences(of: "Pre ", with: "Pre")) (\(device.platform == "macOS" ? "macOS; Swift" : device.platform))"
+        "ECYCloud/\(device.version.replacingOccurrences(of: "Pre ", with: "Pre")) (\(device.platform == "macOS" ? "macOS; Apple Swift" : device.platform))"
     }
 
     func options(_ endpoints: PanelEndpoints) async throws -> AuthOptions {

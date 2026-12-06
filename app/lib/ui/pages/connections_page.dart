@@ -13,6 +13,7 @@ import '../widgets/gapped_sliver_list.dart';
 import '../widgets/page_header.dart';
 import '../widgets/search_field.dart';
 import '../widgets/tag_chip.dart';
+import '../../l10n/app_language.dart';
 import '../../l10n/l10n.dart';
 
 enum _Scope { all, active, closed }
@@ -67,22 +68,17 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
       _Scope.active => active,
       _Scope.closed => closed,
     };
-    final int activeCount = active.length;
-    final int closedCount = closed.length;
 
     final SegmentedButton<_Scope> scopeFilter = SegmentedButton<_Scope>(
       segments: <ButtonSegment<_Scope>>[
-        ButtonSegment<_Scope>(
-          value: _Scope.all,
-          label: Text(L10n.t('全部 {0}', <Object>[activeCount + closedCount])),
-        ),
-        ButtonSegment<_Scope>(
-          value: _Scope.active,
-          label: Text(L10n.t('活跃中 {0}', <Object>[activeCount])),
-        ),
+        ButtonSegment<_Scope>(value: _Scope.all, label: Text(L10n.t('全部'))),
+        ButtonSegment<_Scope>(value: _Scope.active, label: Text(L10n.t('活跃中'))),
         ButtonSegment<_Scope>(
           value: _Scope.closed,
-          label: Text(L10n.t('已关闭 {0}', <Object>[closedCount])),
+          // 「已关闭」在开关类界面的英文是 Off，连接要用 Closed
+          label: Text(
+            L10n.current == AppLanguage.en ? 'Closed' : L10n.t('已关闭'),
+          ),
         ),
       ],
       selected: <_Scope>{_scope},
@@ -494,11 +490,11 @@ class _ConnectionDetailDialogState extends State<_ConnectionDetailDialog> {
         Navigator.of(context).pop();
       }
     } on Object catch (e) {
-      Logger.instance.warn('connections', '关闭连接失败: $e');
+      Logger.instance.warn('connections', '断开连接失败: $e');
       if (mounted) {
         setState(() {
           _closing = false;
-          _closeError = L10n.t('关闭连接失败：{0}', <Object>['$e']);
+          _closeError = L10n.t('断开连接失败：{0}', <Object>['$e']);
         });
       }
     }
@@ -585,7 +581,7 @@ class _ConnectionDetailDialogState extends State<_ConnectionDetailDialog> {
         if (row.active)
           FilledButton(
             onPressed: _closing ? null : _close,
-            child: Text(L10n.t('关闭连接')),
+            child: Text(L10n.t('断开连接')),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

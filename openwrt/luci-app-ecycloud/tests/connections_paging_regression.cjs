@@ -65,26 +65,26 @@ async function pages() {
 
     await settle(() => view.refresh());
     assert.deepEqual(calls.pop(), ['all', '', 1, 100, ''], '首次按第 1 页、每页 100 条请求');
-    assert.deepEqual(Array.from(filter.items, item => item.label), ['All 5000', 'Active 4000', 'Closed 1000'], '计数用服务端给的真实总数，不是本页条数');
-    assert.ok(shown().includes('1 / 50 · 5000 items') && shown().includes('row-1.test'));
+    assert.deepEqual(Array.from(filter.items, item => item.label), ['All', 'Active', 'Closed'], '筛选项不带数量');
+    assert.ok(shown().includes('1 / 50') && shown().includes('row-1.test'));
     assert.equal(pager()[0].attrs.disabled, true, '第一页不能再往前翻');
 
     await settle(() => pager()[1].attrs.click());
     assert.deepEqual(calls.pop(), ['all', '', 2, 100, ''], '下一页带上页码重新请求');
-    assert.ok(shown().includes('2 / 50 · 5000 items') && shown().includes('row-2.test'));
+    assert.ok(shown().includes('2 / 50') && shown().includes('row-2.test'));
 
     await settle(() => view.refresh());
     assert.deepEqual(calls.pop(), ['all', '', 2, 100, ''], '轮询刷新停留在当前页');
 
     await settle(() => filter.change('closed'));
     assert.deepEqual(calls.pop(), ['closed', '', 1, 100, ''], '切换筛选后页码复位');
-    assert.ok(shown().includes('1 / 10 · 1000 items'));
+    assert.ok(shown().includes('1 / 10'));
 
     await settle(() => view.turn(7));
     view.keyword = 'wanted';
     await settle(() => view.turn(1));
     assert.deepEqual(calls.pop(), ['closed', 'wanted', 1, 100, ''], '搜索词交给服务端先过滤再分页，页码复位');
-    assert.deepEqual(Array.from(filter.items, item => item.label), ['All 125', 'Active 100', 'Closed 25'], '搜索时显示匹配数');
+    assert.deepEqual(Array.from(filter.items, item => item.label), ['All', 'Active', 'Closed'], '搜索时筛选项也不带数量');
     assert.equal(pager().length, 0, '只有一页时不显示翻页');
 
     view.scope = 'all';

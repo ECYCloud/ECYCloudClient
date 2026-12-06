@@ -117,8 +117,12 @@ private struct AuthButtonBody: View {
         case .link: colors.accent
         case .subtle: colors.secondary
         }
+        let link = !block && hovered && enabled
         configuration.label
             .font(.system(size: 14, weight: block ? .semibold : .medium))
+            #if !os(tvOS)
+            .underline(link)
+            #endif
             .padding(.horizontal, block ? 20 : 0).frame(minHeight: block ? 48 : 40)
             .foregroundStyle(foreground)
             .background {
@@ -129,6 +133,11 @@ private struct AuthButtonBody: View {
             .opacity(!enabled ? 0.38 : configuration.isPressed ? 0.7 : 1)
             .contentShape(shape)
             .productHover { hovered = $0 }
+            #if os(macOS)
+            .onChange(of: link) { (link ? NSCursor.pointingHand : NSCursor.arrow).set() }
+            // 点击后页面切走不会再触发移出，光标要在这里还原
+            .onDisappear { if link { NSCursor.arrow.set() } }
+            #endif
             #if os(tvOS)
             .overlay(shape.inset(by: block ? 0 : -8).strokeBorder(focused ? colors.accent : .clear, lineWidth: 3))
             #endif

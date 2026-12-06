@@ -20,7 +20,7 @@ enum AppSessionFactory {
         #if os(macOS)
         let platform = "macOS"
         let name = Host.current().localizedName ?? "Mac"
-        let model = "Mac（Swift）"
+        let model = "Mac（Apple Swift）"
         #else
         #if os(tvOS)
         let platform = "tvOS"

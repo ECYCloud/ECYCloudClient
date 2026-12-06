@@ -140,31 +140,34 @@ class SectionTitle extends StatelessWidget {
 }
 
 class Section extends StatelessWidget {
-  const Section({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.children,
-  });
+  const Section({super.key, this.icon, this.title, required this.children})
+    : assert((icon == null) == (title == null));
 
-  final IconData icon;
-  final String title;
+  // 页面标题栏已写明内容时可不带分组标题
+  final IconData? icon;
+  final String? title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final IconData? icon = this.icon;
+    final String? title = this.title;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        SectionTitle(icon: icon, title: title),
+        if (icon != null && title != null)
+          SectionTitle(icon: icon, title: title),
         Card(
-          child: Column(
-            children: <Widget>[
-              for (int i = 0; i < children.length; i++) ...<Widget>[
-                if (i > 0) const Divider(),
-                children[i],
+          child: ListTileTheme.merge(
+            shape: AppTheme.sectionRowShape,
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < children.length; i++) ...<Widget>[
+                  if (i > 0) const Divider(),
+                  children[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -284,14 +287,40 @@ class InfoRow extends StatelessWidget {
   }
 }
 
+class CardPair extends StatelessWidget {
+  const CardPair({
+    super.key,
+    required this.left,
+    required this.right,
+    this.stackedSeparator,
+  });
 
+  final Widget left;
+  final Widget right;
+  final Widget? stackedSeparator;
 
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints constraints) {
+      if (constraints.maxWidth < 660) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            left,
+            stackedSeparator ?? const SizedBox(height: 10),
+            right,
+          ],
+        );
+      }
 
-
-
-
-
-
-
-
-
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(child: left),
+          const SizedBox(width: 10),
+          Expanded(child: right),
+        ],
+      );
+    },
+  );
+}

@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/logger.dart';
 import '../../core/safe_url.dart';
 import '../../domain/config/local_template.dart';
+import '../../domain/platform/hotkey.dart';
 import '../../domain/platform/platform_service.dart';
 import 'service_pipe.dart';
 
@@ -25,6 +26,7 @@ class WindowsPlatformService implements PlatformService {
   static const Map<String, TrayAction> _trayActions = <String, TrayAction>{
     'connect': TrayAction.connect,
     'disconnect': TrayAction.disconnect,
+    'toggle': TrayAction.toggle,
     'system_proxy': TrayAction.toggleSystemProxy,
     'tun': TrayAction.toggleTun,
     'mode_rule': TrayAction.modeRule,
@@ -158,6 +160,25 @@ class WindowsPlatformService implements PlatformService {
   }
 
   @override
+  Future<HotkeyRegistration> setHotkeys(
+    Map<HotkeyAction, Hotkey> hotkeys,
+  ) async {
+    final List<Object?>? failed = await _channel.invokeMethod<List<Object?>>(
+      'hotkey.set',
+      <Map<String, dynamic>>[
+        for (final MapEntry<HotkeyAction, Hotkey> entry in hotkeys.entries)
+          entry.value.toNative(entry.key),
+      ],
+    );
+    return HotkeyRegistration(
+      failed: <HotkeyAction>{...?failed?.map(HotkeyAction.byId).nonNulls},
+    );
+  }
+
+  @override
+  Future<void> toggleWindow() => _channel.invokeMethod<void>('window.toggle');
+
+  @override
   Future<void> setWindowDark({
     required bool dark,
     int caption = 0,
@@ -255,24 +276,22 @@ class WindowsPlatformService implements PlatformService {
 
 const int _swShowNormal = 1;
 
-typedef _ShellExecuteWNative =
-    IntPtr Function(
-      IntPtr,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      Int32,
-    );
-typedef _ShellExecuteWDart =
-    int Function(
-      int,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      int,
-    );
+typedef _ShellExecuteWNative = IntPtr Function(
+  IntPtr,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Int32,
+);
+typedef _ShellExecuteWDart = int Function(
+  int,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  int,
+);
 
 /// 只能走 ShellExecuteW：经由 cmd 打开时，URL 查询串里的 & 会被当成命令分隔符，
 /// 链接在第一个 & 处被截断
@@ -282,11 +301,10 @@ bool _shellOpen(String url) {
 
   try {
     // ShellExecuteW 的返回值大于 32 才算启动成功，小于等于 32 的都是错误码
-    return DynamicLibrary.open(
-          'shell32.dll',
-        ).lookupFunction<_ShellExecuteWNative, _ShellExecuteWDart>(
-          'ShellExecuteW',
-        )(0, operation, file, nullptr, nullptr, _swShowNormal) >
+    return DynamicLibrary.open('shell32.dll')
+            .lookupFunction<_ShellExecuteWNative, _ShellExecuteWDart>(
+              'ShellExecuteW',
+            )(0, operation, file, nullptr, nullptr, _swShowNormal) >
         32;
   } finally {
     malloc.free(operation);
@@ -299,26 +317,24 @@ const int _rrfRtRegSz = 0x00000002;
 const String _currentVersionKey =
     r'SOFTWARE\Microsoft\Windows NT\CurrentVersion';
 
-typedef _RegGetValueWNative =
-    Int32 Function(
-      IntPtr,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      Uint32,
-      Pointer<Uint32>,
-      Pointer<Uint16>,
-      Pointer<Uint32>,
-    );
-typedef _RegGetValueWDart =
-    int Function(
-      int,
-      Pointer<Utf16>,
-      Pointer<Utf16>,
-      int,
-      Pointer<Uint32>,
-      Pointer<Uint16>,
-      Pointer<Uint32>,
-    );
+typedef _RegGetValueWNative = Int32 Function(
+  IntPtr,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  Uint32,
+  Pointer<Uint32>,
+  Pointer<Uint16>,
+  Pointer<Uint32>,
+);
+typedef _RegGetValueWDart = int Function(
+  int,
+  Pointer<Utf16>,
+  Pointer<Utf16>,
+  int,
+  Pointer<Uint32>,
+  Pointer<Uint16>,
+  Pointer<Uint32>,
+);
 
 String _currentVersionValue(String name) {
   const int capacity = 256;
@@ -329,17 +345,10 @@ String _currentVersionValue(String name) {
 
   try {
     size.value = capacity * 2;
-    final int status = DynamicLibrary.open(
-      'advapi32.dll',
-    ).lookupFunction<_RegGetValueWNative, _RegGetValueWDart>('RegGetValueW')(
-      _hkeyLocalMachine,
-      subKey,
-      value,
-      _rrfRtRegSz,
-      nullptr,
-      buffer,
-      size,
-    );
+    final int status = DynamicLibrary.open('advapi32.dll')
+        .lookupFunction<_RegGetValueWNative, _RegGetValueWDart>(
+          'RegGetValueW',
+        )(_hkeyLocalMachine, subKey, value, _rrfRtRegSz, nullptr, buffer, size);
     if (status != 0) {
       return '';
     }
@@ -359,47 +368,43 @@ final class _DataBlob extends Struct {
   external Pointer<Uint8> pbData;
 }
 
-typedef _CryptProtectNative =
-    Int32 Function(
-      Pointer<_DataBlob>,
-      Pointer<Utf16>,
-      Pointer<_DataBlob>,
-      Pointer<Void>,
-      Pointer<Void>,
-      Uint32,
-      Pointer<_DataBlob>,
-    );
-typedef _CryptProtectDart =
-    int Function(
-      Pointer<_DataBlob>,
-      Pointer<Utf16>,
-      Pointer<_DataBlob>,
-      Pointer<Void>,
-      Pointer<Void>,
-      int,
-      Pointer<_DataBlob>,
-    );
+typedef _CryptProtectNative = Int32 Function(
+  Pointer<_DataBlob>,
+  Pointer<Utf16>,
+  Pointer<_DataBlob>,
+  Pointer<Void>,
+  Pointer<Void>,
+  Uint32,
+  Pointer<_DataBlob>,
+);
+typedef _CryptProtectDart = int Function(
+  Pointer<_DataBlob>,
+  Pointer<Utf16>,
+  Pointer<_DataBlob>,
+  Pointer<Void>,
+  Pointer<Void>,
+  int,
+  Pointer<_DataBlob>,
+);
 
-typedef _CryptUnprotectNative =
-    Int32 Function(
-      Pointer<_DataBlob>,
-      Pointer<Pointer<Utf16>>,
-      Pointer<_DataBlob>,
-      Pointer<Void>,
-      Pointer<Void>,
-      Uint32,
-      Pointer<_DataBlob>,
-    );
-typedef _CryptUnprotectDart =
-    int Function(
-      Pointer<_DataBlob>,
-      Pointer<Pointer<Utf16>>,
-      Pointer<_DataBlob>,
-      Pointer<Void>,
-      Pointer<Void>,
-      int,
-      Pointer<_DataBlob>,
-    );
+typedef _CryptUnprotectNative = Int32 Function(
+  Pointer<_DataBlob>,
+  Pointer<Pointer<Utf16>>,
+  Pointer<_DataBlob>,
+  Pointer<Void>,
+  Pointer<Void>,
+  Uint32,
+  Pointer<_DataBlob>,
+);
+typedef _CryptUnprotectDart = int Function(
+  Pointer<_DataBlob>,
+  Pointer<Pointer<Utf16>>,
+  Pointer<_DataBlob>,
+  Pointer<Void>,
+  Pointer<Void>,
+  int,
+  Pointer<_DataBlob>,
+);
 
 // 禁止弹出 DPAPI 确认框，否则登录会被系统对话框卡住
 const int _cryptProtectUiForbidden = 0x1;
@@ -428,11 +433,7 @@ String? _dpapiUnprotect(String name, String blob) {
   }
   try {
     return utf8.decode(
-      _dpapiTransform(
-        raw,
-        entropy: _dpapiEntropyFor(name),
-        protect: false,
-      ),
+      _dpapiTransform(raw, entropy: _dpapiEntropyFor(name), protect: false),
     );
   } on PlatformServiceException {
     return null;
@@ -469,30 +470,28 @@ Uint8List _dpapiTransform(
 
     final DynamicLibrary crypt32 = DynamicLibrary.open('crypt32.dll');
     final int ok = protect
-        ? crypt32
-              .lookupFunction<_CryptProtectNative, _CryptProtectDart>(
-                'CryptProtectData',
-              )(
-                dataIn,
-                nullptr,
-                entropyBlob,
-                nullptr,
-                nullptr,
-                _cryptProtectUiForbidden,
-                dataOut,
-              )
-        : crypt32
-              .lookupFunction<_CryptUnprotectNative, _CryptUnprotectDart>(
-                'CryptUnprotectData',
-              )(
-                dataIn,
-                nullptr,
-                entropyBlob,
-                nullptr,
-                nullptr,
-                _cryptProtectUiForbidden,
-                dataOut,
-              );
+        ? crypt32.lookupFunction<_CryptProtectNative, _CryptProtectDart>(
+            'CryptProtectData',
+          )(
+            dataIn,
+            nullptr,
+            entropyBlob,
+            nullptr,
+            nullptr,
+            _cryptProtectUiForbidden,
+            dataOut,
+          )
+        : crypt32.lookupFunction<_CryptUnprotectNative, _CryptUnprotectDart>(
+            'CryptUnprotectData',
+          )(
+            dataIn,
+            nullptr,
+            entropyBlob,
+            nullptr,
+            nullptr,
+            _cryptProtectUiForbidden,
+            dataOut,
+          );
     if (ok == 0) {
       throw PlatformServiceException('无法保护凭据');
     }
@@ -500,11 +499,10 @@ Uint8List _dpapiTransform(
     final Uint8List output = Uint8List.fromList(
       dataOut.ref.pbData.asTypedList(dataOut.ref.cbData),
     );
-    DynamicLibrary.open('kernel32.dll')
-        .lookupFunction<
-          Pointer<Void> Function(Pointer<Void>),
-          Pointer<Void> Function(Pointer<Void>)
-        >('LocalFree')(dataOut.ref.pbData.cast());
+    DynamicLibrary.open('kernel32.dll').lookupFunction<
+      Pointer<Void> Function(Pointer<Void>),
+      Pointer<Void> Function(Pointer<Void>)
+    >('LocalFree')(dataOut.ref.pbData.cast());
     return output;
   } finally {
     if (inputPtr != nullptr) {

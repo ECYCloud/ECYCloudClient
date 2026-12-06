@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'nav_glyph.dart';
 import 'overlay_scroll_view.dart';
+import 'status_tint_icon.dart';
 import 'television_navigation.dart';
 
 class AppSidebarItem {
@@ -25,11 +26,13 @@ class AppSidebar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.items,
+    this.statusTint = 0,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final List<AppSidebarItem> items;
+  final int statusTint;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +57,7 @@ class AppSidebar extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      const _BrandRow(),
+                      _BrandRow(statusTint: statusTint),
                       const SizedBox(height: 8),
                       for (int i = 0; i < items.length; i++)
                         _NavTile(
@@ -75,7 +78,9 @@ class AppSidebar extends StatelessWidget {
 }
 
 class _BrandRow extends StatelessWidget {
-  const _BrandRow();
+  const _BrandRow({required this.statusTint});
+
+  final int statusTint;
 
   @override
   Widget build(BuildContext context) {
@@ -113,13 +118,7 @@ class _BrandRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: <Widget>[
-            Image(
-              image: const AssetImage('assets/app_icon.png'),
-              width: iconSize,
-              height: iconSize,
-              filterQuality: FilterQuality.medium,
-              excludeFromSemantics: true,
-            ),
+            StatusTintIcon(tint: statusTint, size: iconSize),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

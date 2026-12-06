@@ -183,4 +183,81 @@ void main() {
     expect(read('org.gnome.system.proxy mode'), "'manual'");
     expect(AppPaths.proxySnapshot.existsSync(), isFalse);
   });
+
+  group('连接前系统代理已指向本机端口', () {
+    late ServerSocket listener;
+
+    setUp(() async {
+      listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    });
+    tearDown(() => listener.close());
+
+    void configure(String host, int port) {
+      File('${state.path}/org.gnome.system.proxy mode')
+          .writeAsStringSync("'manual'");
+      for (final String scheme in <String>['http', 'https']) {
+        File('${state.path}/org.gnome.system.proxy.$scheme host')
+            .writeAsStringSync("'$host'");
+        File('${state.path}/org.gnome.system.proxy.$scheme port')
+            .writeAsStringSync('$port');
+      }
+    }
+
+    Future<String> modeAfterRoundTrip({
+      int own = 7890,
+      Future<void> Function()? whileConnected,
+    }) async {
+      await service.setSystemProxy(port: own, bypass: const <String>[]);
+      await whileConnected?.call();
+      await service.restoreSystemProxy();
+      return read('org.gnome.system.proxy mode');
+    }
+
+    test('没有程序监听时断开按关闭还原，地址保留', () async {
+      final int port = listener.port;
+      await listener.close();
+      configure('127.0.0.1', port);
+      expect(await modeAfterRoundTrip(), "'none'");
+      expect(read('org.gnome.system.proxy.http port'), '$port');
+    });
+
+    test('连接期间原代理软件退出，断开按关闭还原', () async {
+      configure('127.0.0.1', listener.port);
+      expect(
+        await modeAfterRoundTrip(whileConnected: () => listener.close()),
+        "'none'",
+      );
+    });
+
+    // 守护靠 /proc/net 判断监听，只有 Linux 有
+    test('强杀时守护也不写回已失效的本机代理，仍在监听的照旧', () async {
+      Future<String> modeAfterKill({required bool close}) async {
+        configure('127.0.0.1', listener.port);
+        await create().setSystemProxy(port: 7890, bypass: const <String>[]);
+        if (close) {
+          await listener.close();
+        }
+        await guards.last.stdin.close();
+        await exited(guards.last);
+        expect(AppPaths.proxySnapshot.existsSync(), isFalse);
+        return read('org.gnome.system.proxy mode');
+      }
+
+      expect(await modeAfterKill(close: false), "'manual'");
+      expect(await modeAfterKill(close: true), "'none'");
+    }, skip: !Platform.isLinux);
+
+    test('自己残留的端口即使内核仍在监听也按关闭还原', () async {
+      configure('127.0.0.1', listener.port);
+      expect(await modeAfterRoundTrip(own: listener.port), "'none'");
+    });
+
+    test('仍在运行的本机代理与远程代理原样还原', () async {
+      configure('127.0.0.1', listener.port);
+      expect(await modeAfterRoundTrip(), "'manual'");
+      configure('192.0.2.1', 8080);
+      expect(await modeAfterRoundTrip(), "'manual'");
+      expect(read('org.gnome.system.proxy.http host'), "'192.0.2.1'");
+    });
+  });
 }

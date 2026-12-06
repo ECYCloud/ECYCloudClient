@@ -438,7 +438,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('selection80.example.test:443'), findsOneWidget);
-        await tester.tap(find.text('已关闭 0'));
+        await tester.tap(find.text('已关闭'));
         await tester.pumpAndSettle();
         expect(find.text('没有符合条件的连接'), findsOneWidget);
         expect(tester.getRect(filter).topLeft, filterBefore.topLeft);

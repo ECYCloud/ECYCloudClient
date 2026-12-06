@@ -53,16 +53,7 @@ struct MacTrayView: View {
     let session: ClientSession?
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Button(L10n.t("打开客户端")) {
-            NSApp.unhide(nil)
-            if let window = MacMainWindow.existing("main", in: NSApp.windows) {
-                window.deminiaturize(nil)
-                window.makeKeyAndOrderFront(nil)
-            } else {
-                openWindow(id: "main")
-            }
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        Button(L10n.t("打开客户端")) { showMacMainWindow { openWindow(id: "main") } }
         if let session, session.phase == .signedIn {
             Button(session.connection?.state == .connected ? L10n.t("断开连接") : L10n.connectAction) {
                 Task {

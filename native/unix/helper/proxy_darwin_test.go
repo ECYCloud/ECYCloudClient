@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,5 +57,25 @@ func TestProxySetRecordsServicesAddedAfterSnapshot(t *testing.T) {
 	}
 	if fresh := unrecordedServices(snapshot, []string{"Wi-Fi"}); len(fresh) != 0 {
 		t.Fatalf("已记录的服务不能用被改过的值覆盖: %v", fresh)
+	}
+}
+
+func TestDeadLocalProxyDetection(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	if (proxyEntry{Server: "127.0.0.1", Port: port}).deadLocal() {
+		t.Error("仍有程序监听的本机代理不能关掉")
+	}
+	listener.Close()
+	if !(proxyEntry{Server: "127.0.0.1", Port: port}).deadLocal() || !(proxyEntry{Server: "localhost", Port: port}).deadLocal() {
+		t.Error("没有程序监听的本机代理应判为失效")
+	}
+	for _, server := range []string{"192.0.2.1", "proxy.example.test", ""} {
+		if (proxyEntry{Server: server, Port: port}).deadLocal() {
+			t.Errorf("非本机代理 %q 不能判为失效", server)
+		}
 	}
 }

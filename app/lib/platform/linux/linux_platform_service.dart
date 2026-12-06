@@ -35,13 +35,14 @@ class LinuxPlatformService extends UnixPlatformService {
   static final RegExp _ruleLine = RegExp(r'^\d+:\s');
 
   // 界面进程不论怎么退出，系统都会关闭守护 stdin 的写端：读到 release 说明已正常还原，
-  // 读到 EOF 才按快照还原，且只在代理仍是本客户端写的那组值时动手
+  // 读到 EOF 才按快照还原，且只在代理仍是本客户端写的那组值时动手。
+  // ports 是原代理的本机端口（有远程地址时为空）；sh 不能直接试连，从 /proc/net 查有没有程序监听
   static const String _proxyGuardScript = r'''
 exec >/dev/null 2>&1
 IFS= read -r line
 [ "$line" = release ] && exit 0
-snapshot=$1 port=$2 schema=$3
-shift 3
+snapshot=$1 port=$2 schema=$3 ports=$4
+shift 4
 [ -f "$snapshot" ] || exit 0
 [ "$(gsettings get "$schema" mode)" = "'manual'" ] || exit 0
 [ "$(gsettings get "$schema.http" host)" = "'127.0.0.1'" ] || exit 0
@@ -50,6 +51,13 @@ while [ $# -ge 3 ]; do
   gsettings set "$1" "$2" "$3"
   shift 3
 done
+if [ -n "$ports" ] && [ -r /proc/net/tcp ]; then
+  dead=1
+  for item in $ports; do
+    cat /proc/net/tcp /proc/net/tcp6 | grep -q ":$(printf %04X "$item") [0-9A-F]*:0000 0A " && dead=
+  done
+  [ -n "$dead" ] && gsettings set "$schema" mode "'none'"
+fi
 rm -f "$snapshot"
 ''';
 
@@ -83,6 +91,7 @@ rm -f "$snapshot"
       for (final (String schema, String key) in _snapshotKeys) {
         snapshot['$schema $key'] = await _get(schema, key);
       }
+      await _dropDeadLocalProxy(snapshot, ownPort: port);
       final File temporary = File('${file.path}.tmp')
         ..writeAsStringSync(jsonEncode(snapshot), flush: true);
       temporary.renameSync(file.path);
@@ -125,6 +134,7 @@ rm -f "$snapshot"
         if (snapshot == null) {
           await _set(_proxySchema, 'mode', "'none'");
         } else {
+          await _dropDeadLocalProxy(snapshot);
           for (final (String schema, String key, String value) in _entries(
             snapshot,
           )) {
@@ -137,6 +147,59 @@ rm -f "$snapshot"
     _proxyPort = null;
     _releaseProxyGuard();
     return owned;
+  }
+
+  // 原代理全是本机地址且已没有程序监听时按关闭还原；内核待机时仍监听 ownPort，
+  // 还原时分辨不出那是自己的残留，所以记录时也要过一遍
+  static Future<void> _dropDeadLocalProxy(
+    Map<String, dynamic> snapshot, {
+    int? ownPort,
+  }) async {
+    final List<(String, int)> servers = _localServers(snapshot);
+    for (final (String host, int port) in servers) {
+      if (port == ownPort) {
+        continue;
+      }
+      try {
+        final Socket socket = await Socket.connect(
+          host,
+          port,
+          timeout: const Duration(milliseconds: 500),
+        );
+        socket.destroy();
+        return;
+      } on SocketException {
+        continue;
+      }
+    }
+    if (servers.isNotEmpty) {
+      Logger.instance.warn(UnixPlatformService.source, '原系统代理已没有程序监听，按关闭还原');
+      snapshot['$_proxySchema mode'] = "'none'";
+    }
+  }
+
+  // 原代理未开启或含远程地址时为空
+  static List<(String, int)> _localServers(Map<String, dynamic> snapshot) {
+    final List<(String, int)> servers = <(String, int)>[];
+    if (snapshot['$_proxySchema mode'] != "'manual'") {
+      return servers;
+    }
+    for (final String scheme in <String>['http', 'https', 'socks']) {
+      final String host = _unquote(
+        '${snapshot['$_proxySchema.$scheme host'] ?? ''}',
+      );
+      final int port =
+          int.tryParse('${snapshot['$_proxySchema.$scheme port']}') ?? 0;
+      if (host.isEmpty || port == 0) {
+        continue;
+      }
+      if (host != 'localhost' &&
+          InternetAddress.tryParse(host)?.isLoopback != true) {
+        return <(String, int)>[];
+      }
+      servers.add((host, port));
+    }
+    return servers;
   }
 
   static Iterable<(String, String, String)> _entries(
@@ -165,6 +228,7 @@ rm -f "$snapshot"
         snapshotFile.path,
         '$port',
         _proxySchema,
+        _localServers(snapshot).map(((String, int) it) => it.$2).join(' '),
         for (final (String schema, String key, String value) in _entries(
           snapshot,
         )) ...<String>[schema, key, value],

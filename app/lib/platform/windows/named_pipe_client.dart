@@ -136,6 +136,7 @@ String _transact(String pipeName, String serviceName, String requestLine) {
   final Pointer<Utf16> name = pipeName.toNativeUtf16();
   final Pointer<Uint32> serverPid = calloc<Uint32>();
   int handle = _invalidHandleValue;
+  int error = 0;
 
   try {
     // 服务端同一时刻只挂一个待连接实例，WaitNamedPipe 放行后会被并发请求抢走，须在时限内反复等
@@ -150,7 +151,12 @@ String _transact(String pipeName, String serviceName, String requestLine) {
         _securityIdentification,
         0,
       );
-      if (handle != _invalidHandleValue || getLastError() != _errorPipeBusy) {
+      if (handle != _invalidHandleValue) {
+        break;
+      }
+      // 「管道忙」的错误码偶尔被 VM 清成 0（dart-lang/sdk#38832），同样重试；其它错误下一轮会重新读到
+      error = getLastError();
+      if (error != _errorPipeBusy && error != 0) {
         break;
       }
       final int remaining = _connectTimeoutMs - waited.elapsedMilliseconds;
@@ -161,7 +167,7 @@ String _transact(String pipeName, String serviceName, String requestLine) {
     }
 
     if (handle == _invalidHandleValue) {
-      throw PipeException('无法连接后台服务', lastError: getLastError());
+      throw PipeException('无法连接后台服务', lastError: error);
     }
 
     final getServerPid = kernel32

@@ -148,7 +148,11 @@ void main() {
 
   test('界面里不再手搓下划线链接', () {
     // HTML 正文里的 <a> 落在 flutter_html 的行内 span 上，取不到按钮
-    const Set<String> allowed = <String>{'lib/ui/widgets/rich_html_view.dart'};
+    // 登录、注册、重置密码页的文字链接悬停时由面板统一加下划线
+    const Set<String> allowed = <String>{
+      'lib/ui/widgets/rich_html_view.dart',
+      'lib/ui/widgets/auth_store_panel.dart',
+    };
     final List<String> offenders = <String>[];
     for (final File file
         in Directory('lib')

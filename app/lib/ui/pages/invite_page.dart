@@ -8,6 +8,7 @@ import '../../data/api/panel_api_client.dart';
 import '../../data/models/account.dart';
 import '../app_scope.dart';
 import '../auto_refresh_mixin.dart';
+import '../widgets/app_text_selection.dart';
 import '../widgets/field_subtext.dart';
 import '../widgets/list_toolbar.dart';
 import '../widgets/option_dropdown.dart';
@@ -302,9 +303,9 @@ class _InvitePageState extends State<InvitePage>
                   padding: EdgeInsets.only(
                     left: AppTheme.pageScrollPadding.left,
                   ),
-                  child: Column(
-                    children: <Widget>[
-                      SectionCard(
+                  child: CardPair(
+                    left: AppTextSelection(
+                      child: SectionCard(
                         icon: Icons.link,
                         title: L10n.t('邀请信息'),
                         action: TextButton(
@@ -368,8 +369,9 @@ class _InvitePageState extends State<InvitePage>
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      SectionCard(
+                    ),
+                    right: AppTextSelection(
+                      child: SectionCard(
                         icon: Icons.account_balance_wallet_outlined,
                         title: L10n.t('提现'),
                         action: TextButton(
@@ -404,7 +406,7 @@ class _InvitePageState extends State<InvitePage>
                           ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 _records(summary),

@@ -4,7 +4,10 @@
 #include <dwmapi.h>
 #include <flutter/standard_method_codec.h>
 #include <imm.h>
+#include <propkey.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <uxtheme.h>
 
 #include <algorithm>
 #include <cstring>
@@ -21,6 +24,7 @@
 #define WIDEN(x) WIDEN_(x)
 const wchar_t kWindowTitle[] =
     L"ECY Cloud " WIDEN(ECYCLOUD_DISPLAY_VERSION);
+const wchar_t kAppUserModelId[] = L"ECYCloud.Client";
 
 namespace {
 
@@ -36,6 +40,9 @@ namespace {
 constexpr DWORD kImmersiveDarkModeLegacy = 19;
 
 constexpr UINT kTrayCallbackMessage = WM_APP + 1;
+constexpr UINT kPinnedChangedMessage = WM_APP + 3;  // WM_APP + 2 是显卡重建消息
+constexpr UINT_PTR kPinnedTimerId = 0xEC01;
+constexpr UINT_PTR kRebindTimerId = 0xEC02;
 constexpr UINT kTrayIconId = 1;
 constexpr UINT kMenuCommandShow = 40001;
 constexpr UINT kMenuCommandExit = 40002;
@@ -153,10 +160,26 @@ void HslToRgb(float h, float s, float l, float* r, float* g, float* b) {
   *b = HueToChannel(p, q, hk - 1.f / 3.f);
 }
 
-HICON CreateTintedIcon(HICON source, float target_hue, int size) {
+// 状态色是标准橙 #FF9500（系统代理）与标准绿 #34C759（TUN），各端一致；明度按主图蓝色的
+// 中位明度平移，原图渐变保留，主色正好落在标准色上
+constexpr float kIconBaseLightness = 0.516f;
+
+void TintColor(int tint, float* h, float* s, float* l) {
+  if (tint == 2) {
+    RgbToHsl(0x34 / 255.f, 0xC7 / 255.f, 0x59 / 255.f, h, s, l);
+  } else {
+    RgbToHsl(1.f, 0x95 / 255.f, 0.f, h, s, l);
+  }
+}
+
+HICON CreateTintedIcon(HICON source, int tint, int size) {
   if (source == nullptr || size <= 0) {
     return nullptr;
   }
+  float th = 0;
+  float ts = 0;
+  float tl = 0;
+  TintColor(tint, &th, &ts, &tl);
   HICON sized = static_cast<HICON>(
       ::CopyImage(source, IMAGE_ICON, size, size, 0));
   if (sized == nullptr) {
@@ -222,7 +245,8 @@ HICON CreateTintedIcon(HICON source, float target_hue, int size) {
     float nr = 0;
     float ng = 0;
     float nb = 0;
-    HslToRgb(target_hue, s, l, &nr, &ng, &nb);
+    HslToRgb(th, ts, std::clamp(l + tl - kIconBaseLightness, 0.f, 1.f), &nr,
+             &ng, &nb);
     pixel = (static_cast<UINT32>(a) << 24) |
             (static_cast<UINT32>(nr * 255.f + 0.5f) << 16) |
             (static_cast<UINT32>(ng * 255.f + 0.5f) << 8) |
@@ -263,6 +287,202 @@ HICON CreateTintedIcon(HICON source, float target_hue, int size) {
   return result;
 }
 
+std::wstring PinnedIconPath(int tint) {
+  wchar_t appdata[MAX_PATH];
+  const DWORD n = ::GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) {
+    return {};
+  }
+  return std::wstring(appdata) + L"\\ECYCloud\\taskbar-" +
+         (tint == 2 ? L"tun" : L"proxy") + L".ico";
+}
+
+// 各尺寸各一帧 32 位位图，任务栏按缩放挑最接近的一帧，不用自己从 256 缩小
+bool WriteTintedIco(HICON source, int tint, const std::wstring& path) {
+  constexpr int kSizes[] = {16, 24, 32, 48, 256};
+  std::vector<std::vector<BYTE>> frames;
+  for (const int size : kSizes) {
+    // 按尺寸从资源重取原图：把 32 像素的窗口图标直接放大到 256 会糊
+    HICON sized = static_cast<HICON>(
+        ::CopyImage(source, IMAGE_ICON, size, size, LR_COPYFROMRESOURCE));
+    HICON icon = CreateTintedIcon(sized, tint, size);
+    if (sized != nullptr) {
+      ::DestroyIcon(sized);
+    }
+    ICONINFO info = {};
+    if (icon == nullptr || !::GetIconInfo(icon, &info)) {
+      if (icon != nullptr) {
+        ::DestroyIcon(icon);
+      }
+      return false;
+    }
+    BITMAPINFOHEADER header = {};
+    header.biSize = sizeof(header);
+    header.biWidth = size;
+    header.biHeight = size;
+    header.biPlanes = 1;
+    header.biBitCount = 32;
+    header.biCompression = BI_RGB;
+    const size_t pixel_bytes = static_cast<size_t>(size) * size * 4;
+    const size_t mask_bytes = static_cast<size_t>((size + 31) / 32 * 4) * size;
+    std::vector<BYTE> frame(sizeof(header) + pixel_bytes + mask_bytes, 0);
+    HDC dc = ::GetDC(nullptr);
+    // 自下而上取像素正合 ICO 帧的行序，AND 掩码全 0 交给 alpha
+    const int copied = ::GetDIBits(dc, info.hbmColor, 0, size,
+                                   frame.data() + sizeof(header),
+                                   reinterpret_cast<BITMAPINFO*>(&header),
+                                   DIB_RGB_COLORS);
+    ::ReleaseDC(nullptr, dc);
+    ::DeleteObject(info.hbmColor);
+    if (info.hbmMask != nullptr) {
+      ::DeleteObject(info.hbmMask);
+    }
+    ::DestroyIcon(icon);
+    if (copied != size) {
+      return false;
+    }
+    header.biHeight = size * 2;
+    std::memcpy(frame.data(), &header, sizeof(header));
+    frames.push_back(std::move(frame));
+  }
+
+  std::vector<BYTE> data(6 + 16 * frames.size());
+  const WORD file_header[3] = {0, 1, static_cast<WORD>(frames.size())};
+  std::memcpy(data.data(), file_header, sizeof(file_header));
+  for (size_t i = 0; i < frames.size(); ++i) {
+    BYTE* entry = data.data() + 6 + 16 * i;
+    entry[0] = entry[1] = static_cast<BYTE>(kSizes[i] & 0xFF);
+    const WORD planes = 1;
+    const WORD bits = 32;
+    const DWORD size = static_cast<DWORD>(frames[i].size());
+    const DWORD offset = static_cast<DWORD>(data.size());
+    std::memcpy(entry + 4, &planes, 2);
+    std::memcpy(entry + 6, &bits, 2);
+    std::memcpy(entry + 8, &size, 4);
+    std::memcpy(entry + 12, &offset, 4);
+    data.insert(data.end(), frames[i].begin(), frames[i].end());
+  }
+  const std::wstring dir = path.substr(0, path.rfind(L'\\'));
+  ::CreateDirectoryW(dir.c_str(), nullptr);
+  HANDLE file = ::CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  DWORD written = 0;
+  const BOOL ok = ::WriteFile(file, data.data(), static_cast<DWORD>(data.size()),
+                              &written, nullptr);
+  ::CloseHandle(file);
+  return ok && written == data.size();
+}
+
+std::wstring PinnedShortcutDir() {
+  wchar_t appdata[MAX_PATH];
+  const DWORD n = ::GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) {
+    return {};
+  }
+  return std::wstring(appdata) +
+         L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\";
+}
+
+// 老版本客户端或从开始菜单固定的快捷方式不带应用 ID，与设置了应用 ID 的窗口会分成两个按钮
+bool EnsureLinkAppId(IShellLinkW* link) {
+  IPropertyStore* store = nullptr;
+  if (FAILED(link->QueryInterface(IID_PPV_ARGS(&store)))) {
+    return false;
+  }
+  const PROPERTYKEY key = INIT_PKEY_AppUserModel_ID;
+  PROPVARIANT value;
+  PropVariantInit(&value);
+  const bool same = SUCCEEDED(store->GetValue(key, &value)) &&
+                    value.vt == VT_LPWSTR &&
+                    wcscmp(value.pwszVal, kAppUserModelId) == 0;
+  ::PropVariantClear(&value);
+  bool written = false;
+  if (!same) {
+    PROPVARIANT id;
+    PropVariantInit(&id);
+    id.vt = VT_LPWSTR;
+    id.pwszVal = const_cast<wchar_t*>(kAppUserModelId);
+    written = SUCCEEDED(store->SetValue(key, id)) && SUCCEEDED(store->Commit());
+  }
+  store->Release();
+  return written;
+}
+
+// 固定到任务栏的按钮只画固定快捷方式的图标，不看窗口图标：换色时把指向本程序的固定快捷方式
+// 改指同色 .ico，复原时清回默认。任务栏只认全局图标刷新通知，单项更新通知实测最多生效一次
+bool UpdatePinnedShortcuts(HICON source, int tint) {
+  wchar_t exe[MAX_PATH];
+  const std::wstring pins = PinnedShortcutDir();
+  if (::GetModuleFileNameW(nullptr, exe, MAX_PATH) == 0 || pins.empty()) {
+    return false;
+  }
+  const std::wstring tinted[] = {PinnedIconPath(1), PinnedIconPath(2)};
+  const std::wstring want = tint > 0 ? tinted[tint - 1] : std::wstring();
+  WIN32_FIND_DATAW found;
+  HANDLE find = ::FindFirstFileW((pins + L"*.lnk").c_str(), &found);
+  if (find == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  bool pinned = false;
+  bool written = false;
+  bool changed = false;
+  do {
+    const std::wstring path = pins + found.cFileName;
+    IShellLinkW* link = nullptr;
+    IPersistFile* file = nullptr;
+    if (FAILED(::CoCreateInstance(CLSID_ShellLink, nullptr,
+                                  CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)))) {
+      continue;
+    }
+    wchar_t target[MAX_PATH] = {};
+    wchar_t current[MAX_PATH] = {};
+    int index = 0;
+    if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file))) &&
+        SUCCEEDED(file->Load(path.c_str(), STGM_READWRITE)) &&
+        SUCCEEDED(link->GetPath(target, MAX_PATH, nullptr, 0)) &&
+        _wcsicmp(target, exe) == 0 &&
+        SUCCEEDED(link->GetIconLocation(current, MAX_PATH, &index))) {
+      pinned = true;
+      const bool ours = _wcsicmp(current, tinted[0].c_str()) == 0 ||
+                        _wcsicmp(current, tinted[1].c_str()) == 0;
+      bool dirty = EnsureLinkAppId(link);
+      if ((tint > 0 || ours) && _wcsicmp(current, want.c_str()) != 0) {
+        if (tint > 0 && !written) {
+          written = WriteTintedIco(source, tint, want);
+        }
+        dirty = ((tint == 0 || written) &&
+                 SUCCEEDED(link->SetIconLocation(want.c_str(), 0))) ||
+                dirty;
+      }
+      if (dirty && SUCCEEDED(file->Save(path.c_str(), TRUE))) {
+        changed = true;
+      }
+    }
+    if (file != nullptr) {
+      file->Release();
+    }
+    link->Release();
+  } while (::FindNextFileW(find, &found));
+  ::FindClose(find);
+  if (changed) {
+    ::SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+  }
+  return pinned;
+}
+
+// 运行中取消固定后，任务栏按钮停在固定快捷方式当时的图标上、不再跟随窗口图标，也固定不回去；
+// 隐藏再显示窗口才会重建按钮。实测取消固定后 1 秒内重建会变成空白图标，2 秒起正常；
+// ITaskbarList 删掉再加回的按钮会丢掉应用关联
+void RebindTaskbarButton(HWND window) {
+  if (::IsWindowVisible(window)) {
+    ::ShowWindow(window, SW_HIDE);
+    ::ShowWindow(window, SW_SHOWNA);
+  }
+}
+
 std::wstring ReadLabel(const flutter::EncodableMap& arguments,
                        const char* key,
                        const std::wstring& fallback) {
@@ -296,6 +516,13 @@ int ReadInt(const flutter::EncodableMap& arguments, const char* key) {
     return static_cast<int>(std::get<int64_t>(entry->second));
   }
   return 0;
+}
+
+// 只是不画标题文字与图标，窗口标题不能清空：任务栏、Alt+Tab 与读屏还要用
+void HideCaption(HWND window) {
+  WTA_OPTIONS options = {WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON,
+                         WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON};
+  ::SetWindowThemeAttribute(window, WTA_NONCLIENT, &options, sizeof(options));
 }
 
 void ApplyTitleBar(HWND window, bool dark, int caption_argb, int text_argb) {
@@ -494,10 +721,13 @@ PlatformChannel::PlatformChannel(flutter::BinaryMessenger* messenger,
                                  HWND window,
                                  HWND view)
     : window_(window) {
+  HideCaption(window_);
   Attach(messenger, view);
+  WatchPinnedShortcuts();
 }
 
 PlatformChannel::~PlatformChannel() {
+  StopWatchingPinnedShortcuts();
   Detach();
   RemoveTray();
   DestroyTintedIcons();
@@ -526,6 +756,42 @@ void PlatformChannel::Detach() {
   if (channel_) {
     channel_->SetMethodCallHandler(nullptr);
     channel_.reset();
+  }
+}
+
+// 换色只在连接状态变化时改固定快捷方式，之后才固定的按钮要等这里补上
+void PlatformChannel::WatchPinnedShortcuts() {
+  const std::wstring pins = PinnedShortcutDir();
+  if (pins.empty()) {
+    return;
+  }
+  pin_change_ = ::FindFirstChangeNotificationW(
+      pins.c_str(), FALSE,
+      FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
+  if (pin_change_ == INVALID_HANDLE_VALUE) {
+    pin_change_ = nullptr;
+    return;
+  }
+  if (!::RegisterWaitForSingleObject(
+          &pin_wait_, pin_change_,
+          [](PVOID context, BOOLEAN) {
+            auto* self = static_cast<PlatformChannel*>(context);
+            ::FindNextChangeNotification(self->pin_change_);
+            ::PostMessageW(self->window_, kPinnedChangedMessage, 0, 0);
+          },
+          this, INFINITE, WT_EXECUTEDEFAULT)) {
+    pin_wait_ = nullptr;
+  }
+}
+
+void PlatformChannel::StopWatchingPinnedShortcuts() {
+  if (pin_wait_ != nullptr) {
+    ::UnregisterWaitEx(pin_wait_, INVALID_HANDLE_VALUE);
+    pin_wait_ = nullptr;
+  }
+  if (pin_change_ != nullptr) {
+    ::FindCloseChangeNotification(pin_change_);
+    pin_change_ = nullptr;
   }
 }
 
@@ -558,6 +824,7 @@ void PlatformChannel::EnsureStatusIcons() {
 
   DestroyTintedIcons();
   HICON source = DefaultIcon();
+  pinned_ = UpdatePinnedShortcuts(source, want);
   if (want == 0) {
     small_icon_ = source;
     big_icon_ = source;
@@ -565,9 +832,9 @@ void PlatformChannel::EnsureStatusIcons() {
     return;
   }
 
-  const float hue = want == 2 ? 150.f : 42.f;
-  small_icon_ = CreateTintedIcon(source, hue, ::GetSystemMetrics(SM_CXSMICON));
-  big_icon_ = CreateTintedIcon(source, hue, ::GetSystemMetrics(SM_CXICON));
+  small_icon_ =
+      CreateTintedIcon(source, want, ::GetSystemMetrics(SM_CXSMICON));
+  big_icon_ = CreateTintedIcon(source, want, ::GetSystemMetrics(SM_CXICON));
   if (small_icon_ == nullptr) {
     small_icon_ = source;
   }
@@ -720,6 +987,22 @@ void PlatformChannel::HandleMethodCall(
     return;
   }
 
+  if (method == "hotkey.set") {
+    const auto* hotkeys = std::get_if<flutter::EncodableList>(call.arguments());
+    if (hotkeys == nullptr) {
+      result->Error("argument", "缺少参数");
+      return;
+    }
+    result->Success(flutter::EncodableValue(SetHotkeys(*hotkeys)));
+    return;
+  }
+
+  if (method == "window.toggle") {
+    ToggleMainWindow();
+    result->Success();
+    return;
+  }
+
   if (method == "window.setDark") {
     const auto* arguments =
         std::get_if<flutter::EncodableMap>(call.arguments());
@@ -857,6 +1140,7 @@ void PlatformChannel::RemoveTray() {
   tray_installed_ = false;
   DestroyTintedIcons();
   HICON icon = DefaultIcon();
+  pinned_ = UpdatePinnedShortcuts(icon, 0);
   ::SendMessageW(window_, WM_SETICON, ICON_SMALL,
                  reinterpret_cast<LPARAM>(icon));
   ::SendMessageW(window_, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
@@ -920,6 +1204,45 @@ void PlatformChannel::RestoreMainWindow() {
   ::SetForegroundWindow(window_);
 }
 
+void PlatformChannel::ToggleMainWindow() {
+  if (!::IsWindowVisible(window_) || ::IsIconic(window_) ||
+      ::GetForegroundWindow() != window_) {
+    RestoreMainWindow();
+    return;
+  }
+  ::ShowWindow(window_,
+               close_to_tray_ && tray_installed_ ? SW_HIDE : SW_MINIMIZE);
+}
+
+flutter::EncodableList PlatformChannel::SetHotkeys(
+    const flutter::EncodableList& hotkeys) {
+  for (size_t i = 0; i < hotkey_actions_.size(); i++) {
+    ::UnregisterHotKey(window_, static_cast<int>(i) + 1);
+  }
+  hotkey_actions_.clear();
+
+  flutter::EncodableList failed;
+  for (const auto& entry : hotkeys) {
+    const auto* hotkey = std::get_if<flutter::EncodableMap>(&entry);
+    if (hotkey == nullptr) {
+      continue;
+    }
+    const std::string action = ReadUtf8(*hotkey, "action", "");
+    const int modifiers = ReadInt(*hotkey, "modifiers");
+    // Dart 侧 Hotkey 的修饰键位：1 Ctrl、2 Alt、4 Shift、8 Win
+    const UINT flags = MOD_NOREPEAT | ((modifiers & 1) ? MOD_CONTROL : 0) |
+                       ((modifiers & 2) ? MOD_ALT : 0) |
+                       ((modifiers & 4) ? MOD_SHIFT : 0) |
+                       ((modifiers & 8) ? MOD_WIN : 0);
+    hotkey_actions_.push_back(action);
+    if (!::RegisterHotKey(window_, static_cast<int>(hotkey_actions_.size()),
+                          flags, static_cast<UINT>(ReadInt(*hotkey, "code")))) {
+      failed.push_back(flutter::EncodableValue(action));
+    }
+  }
+  return failed;
+}
+
 void PlatformChannel::EmitTrayAction(const char* action) {
   if (!channel_) {
     return;
@@ -953,6 +1276,31 @@ bool PlatformChannel::HandleWindowMessage(UINT message,
   }
 
   switch (message) {
+    case kPinnedChangedMessage:
+      ::SetTimer(window_, kPinnedTimerId, 500, nullptr);
+      *result = 0;
+      return true;
+
+    case WM_TIMER:
+      if (wparam == kPinnedTimerId) {
+        ::KillTimer(window_, kPinnedTimerId);
+        const bool pinned = UpdatePinnedShortcuts(
+            DefaultIcon(), icon_tint_ > 0 ? icon_tint_ : 0);
+        if (pinned_ && !pinned) {
+          ::SetTimer(window_, kRebindTimerId, 3500, nullptr);
+        }
+        pinned_ = pinned;
+      } else if (wparam == kRebindTimerId) {
+        ::KillTimer(window_, kRebindTimerId);
+        if (!pinned_) {
+          RebindTaskbarButton(window_);
+        }
+      } else {
+        return false;
+      }
+      *result = 0;
+      return true;
+
     case kTrayCallbackMessage:
       if (LOWORD(lparam) == WM_LBUTTONDBLCLK ||
           LOWORD(lparam) == WM_LBUTTONUP) {
@@ -997,6 +1345,20 @@ bool PlatformChannel::HandleWindowMessage(UINT message,
       }
       *result = 0;
       return true;
+
+    case WM_HOTKEY: {
+      const size_t index = static_cast<size_t>(wparam) - 1;
+      if (index >= hotkey_actions_.size()) {
+        return false;
+      }
+      if (hotkey_actions_[index] == "window") {
+        ToggleMainWindow();
+      } else {
+        EmitTrayAction(hotkey_actions_[index].c_str());
+      }
+      *result = 0;
+      return true;
+    }
 
     case WM_CLOSE:
       // 托盘不可用时不能吞掉关闭，否则窗口再也关不掉

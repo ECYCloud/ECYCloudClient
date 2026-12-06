@@ -8,9 +8,12 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 // 只作窗口标题与托盘提示；标题含版本号，任何跨版本查找都不能靠它匹配
 extern const wchar_t kWindowTitle[];
+// 进程与固定快捷方式共用的应用 ID，任务栏按它把运行窗口与固定项合成一个按钮
+extern const wchar_t kAppUserModelId[];
 
 UINT ShowWindowMessageId();
 
@@ -50,6 +53,8 @@ class PlatformChannel {
   void QuitApp();
   void ShowTrayMenu();
   void RestoreMainWindow();
+  void ToggleMainWindow();
+  flutter::EncodableList SetHotkeys(const flutter::EncodableList& hotkeys);
   void EmitTrayAction(const char* action);
   void SetImeEnabled(bool enabled);
   std::wstring TrayTip() const;
@@ -57,6 +62,8 @@ class PlatformChannel {
   void EnsureStatusIcons();
   void DestroyTintedIcons();
   HICON DefaultIcon();
+  void WatchPinnedShortcuts();
+  void StopWatchingPinnedShortcuts();
 
   HWND window_ = nullptr;
   HWND view_ = nullptr;
@@ -73,6 +80,11 @@ class PlatformChannel {
   HICON small_icon_ = nullptr;
   HICON big_icon_ = nullptr;
   int icon_tint_ = -1;
+  bool pinned_ = false;
+  HANDLE pin_change_ = nullptr;
+  HANDLE pin_wait_ = nullptr;
+  // WM_HOTKEY 的 id 是下标加 1
+  std::vector<std::string> hotkey_actions_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 };
 

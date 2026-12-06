@@ -22,6 +22,10 @@ public final class ClientPreferences {
     public var autoConnect: Bool { didSet { defaults.set(autoConnect, forKey: "apple.autoConnect") } }
     public var closeToTray: Bool { didSet { defaults.set(closeToTray, forKey: "apple.closeToTray") } }
     public var logLevel: String { didSet { defaults.set(logLevel, forKey: "apple.logLevel") } }
+    #if os(macOS)
+    public var hotkeys: [HotkeyAction: Hotkey] { didSet { defaults.set(Hotkey.encode(hotkeys), forKey: "apple.hotkeys") } }
+    public var hotkeysGlobal: Bool { didSet { defaults.set(hotkeysGlobal, forKey: "apple.hotkeysGlobal") } }
+    #endif
     var ticketInbox: [String: Any] { didSet { defaults.set(ticketInbox, forKey: "apple.ticketInbox") } }
     @ObservationIgnored var lastUpdateCheck: TimeInterval { didSet { defaults.set(lastUpdateCheck, forKey: "apple.lastUpdateCheck") } }
     public var language: AppLanguage {
@@ -45,6 +49,11 @@ public final class ClientPreferences {
         excludedRoutes = defaults.stringArray(forKey: "apple.excludedRoutes") ?? []
         autoConnect = defaults.bool(forKey: "apple.autoConnect")
         closeToTray = defaults.object(forKey: "apple.closeToTray") as? Bool ?? true
+        #if os(macOS)
+        // 未保存过用预设；保存过以保存的为准，用户清除过的动作不再补回
+        hotkeys = defaults.dictionary(forKey: "apple.hotkeys").map(Hotkey.decode) ?? Hotkey.defaults
+        hotkeysGlobal = defaults.object(forKey: "apple.hotkeysGlobal") as? Bool ?? true
+        #endif
         ticketInbox = defaults.dictionary(forKey: "apple.ticketInbox") ?? [:]
         lastUpdateCheck = defaults.double(forKey: "apple.lastUpdateCheck")
         logLevel = defaults.string(forKey: "apple.logLevel").flatMap { ["debug", "info", "warning", "error", "silent"].contains($0) ? $0 : nil } ?? "warning"

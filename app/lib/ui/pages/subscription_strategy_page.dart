@@ -556,24 +556,26 @@ class _SubscriptionStrategyPageState extends State<SubscriptionStrategyPage>
                 )
               else
                 for (final String name in toggleable)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    onTap: () =>
-                        _setGroupEnabled(name, _disabled.contains(name)),
-                    leading: GroupIcon(
-                      url: _groupToggleIcon(config, name),
-                      selectable: true,
-                      size: 20,
-                    ),
-                    title: Text(config.groupLabels[name] ?? name),
-                    trailing: Transform.scale(
-                      scale: AppTheme.switchScale,
-                      alignment: Alignment.centerRight,
-                      child: Switch(
-                        splashRadius: 0,
-                        value: !_disabled.contains(name),
-                        onChanged: (bool enabled) =>
-                            _setGroupEnabled(name, enabled),
+                  AppTheme.bleedTile(
+                    ListTile(
+                      contentPadding: AppTheme.tileInset,
+                      onTap: () =>
+                          _setGroupEnabled(name, _disabled.contains(name)),
+                      leading: GroupIcon(
+                        url: _groupToggleIcon(config, name),
+                        selectable: true,
+                        size: 20,
+                      ),
+                      title: Text(config.groupLabels[name] ?? name),
+                      trailing: Transform.scale(
+                        scale: AppTheme.switchScale,
+                        alignment: Alignment.centerRight,
+                        child: Switch(
+                          splashRadius: 0,
+                          value: !_disabled.contains(name),
+                          onChanged: (bool enabled) =>
+                              _setGroupEnabled(name, enabled),
+                        ),
                       ),
                     ),
                   ),

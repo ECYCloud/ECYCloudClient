@@ -363,8 +363,10 @@ class _LoginPageState extends State<LoginPage> {
       child: ListenableBuilder(
         listenable: auth,
         builder: (BuildContext context, _) {
-          final ButtonStyle subtle = TextButton.styleFrom(
-            foregroundColor: theme.colorScheme.onSurfaceVariant,
+          final ButtonStyle subtle = ButtonStyle(
+            foregroundColor: WidgetStatePropertyAll<Color>(
+              theme.colorScheme.onSurfaceVariant,
+            ),
           );
           final Color rule = theme.colorScheme.outlineVariant;
           return Form(
@@ -550,46 +552,53 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  children: <Widget>[
-                    Expanded(child: Divider(color: rule)),
-                    const SizedBox(width: 12),
-                    Text(
-                      L10n.t('没有账号？'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _openRegister,
-                      child: Text(L10n.t('注册')),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Divider(color: rule)),
-                  ],
-                ),
+                Divider(color: rule),
                 Wrap(
-                  alignment: WrapAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 16,
                   children: <Widget>[
-                    TextButton(
-                      style: subtle,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext context) => const TosPage(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          L10n.t('没有账号？'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      child: Text(L10n.t('服务条款')),
+                        const SizedBox(width: 4),
+                        TextButton(
+                          onPressed: _openRegister,
+                          child: Text(L10n.t('注册')),
+                        ),
+                      ],
                     ),
-                    TextButton(
-                      style: subtle,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext context) =>
-                              const PrivacyPolicyPage(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        TextButton(
+                          style: subtle,
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) =>
+                                  const TosPage(),
+                            ),
+                          ),
+                          child: Text(L10n.t('服务条款')),
                         ),
-                      ),
-                      child: Text(L10n.t('隐私政策')),
+                        const SizedBox(width: 16),
+                        TextButton(
+                          style: subtle,
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) =>
+                                  const PrivacyPolicyPage(),
+                            ),
+                          ),
+                          child: Text(L10n.t('隐私政策')),
+                        ),
+                      ],
                     ),
                   ],
                 ),

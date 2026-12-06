@@ -28,8 +28,6 @@ function declare(method, params) {
 				throw new Error(_('Account session changed. Please retry.'));
 			if (method == 'status')
 				runtimeStatus = data;
-			if (method == 'connections')
-				runtimeConnections = data;
 			return data;
 		});
 	};
@@ -59,7 +57,6 @@ var sessionKey = null;
 var sessionGeneration = 0;
 var sessionReloading = false;
 var runtimeStatus = {};
-var runtimeConnections = {};
 var RANK_LIMIT = 10;
 var kickWatch = false;
 var kickBusy = false;
@@ -89,7 +86,6 @@ function bindSession(key) {
 	connectPending = null;
 	groupsData = null;
 	runtimeStatus = {};
-	runtimeConnections = {};
 	groupsResponse = ++groupsRequest;
 	groupTests = { testing: new Map(), speed_testing: new Map() };
 	if (!key || sessionStorage.getItem(SESSION_KEY) != key) {
@@ -2714,10 +2710,6 @@ return baseclass.extend({
 			return '';
 
 		return ip.indexOf(':') != -1 ? '[' + ip + ']:' + port : ip + ':' + port;
-	},
-
-	closedConnections: function() {
-		return sessionKey && runtimeConnections.total ? +runtimeConnections.total.closed || 0 : 0;
 	},
 
 	trafficRank: function(day, skip) {

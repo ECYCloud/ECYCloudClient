@@ -1273,16 +1273,18 @@ class _EditAccountPageState extends State<EditAccountPage> {
                               children: <Widget>[
                                 for (final MapEntry<String, String> entry
                                     in _visibleMailKeys(edit))
-                                  SwitchTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    toggleOnTap: true,
-                                    title: entry.value,
-                                    value: _mailPrefs[entry.key] ?? true,
-                                    onChanged: (bool value) {
-                                      setState(() {
-                                        _mailPrefs[entry.key] = value;
-                                      });
-                                    },
+                                  AppTheme.bleedTile(
+                                    SwitchTile(
+                                      contentPadding: AppTheme.tileInset,
+                                      toggleOnTap: true,
+                                      title: entry.value,
+                                      value: _mailPrefs[entry.key] ?? true,
+                                      onChanged: (bool value) {
+                                        setState(() {
+                                          _mailPrefs[entry.key] = value;
+                                        });
+                                      },
+                                    ),
                                   ),
                                 const SizedBox(height: 8),
                                 Align(

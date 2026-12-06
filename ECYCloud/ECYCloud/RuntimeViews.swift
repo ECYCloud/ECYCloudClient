@@ -68,13 +68,11 @@ struct RuntimeConnectionsView: View {
         }.padding(.leading, 14).padding(.trailing, 16).padding(.top, 26).padding(.bottom, 10)
     }
     private var scopeFilter: some View {
-        let active = connections.filter { $0.closedAt == nil }.count
-        let closed = connections.count - active
-        return ProductSegments(values: ["all", "active", "closed"], selection: $scope) { value in
+        ProductSegments(values: ["all", "active", "closed"], selection: $scope) { value in
             switch value {
-            case "active": L10n.t("活跃中 {0}", [String(active)])
-            case "closed": L10n.t("已关闭 {0}", [String(closed)])
-            default: L10n.t("全部 {0}", [String(active + closed)])
+            case "active": L10n.t("活跃中")
+            case "closed": L10n.closedConnection
+            default: L10n.t("全部")
             }
         }
     }
@@ -185,7 +183,7 @@ private struct ConnectionDetailDialog: View {
             }
         } actions: {
             if active {
-                Button(L10n.t("关闭连接")) { Task { await closeConnection() } }
+                Button(L10n.t("断开连接")) { Task { await closeConnection() } }
                     .buttonStyle(ProductButtonStyle(filled: true)).disabled(closing)
             }
             Button(L10n.t("关闭"), action: close).buttonStyle(ProductButtonStyle())
@@ -215,9 +213,9 @@ private struct ConnectionDetailDialog: View {
             try await session.closeConnection(row.id)
             close()
         } catch {
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "ECYCloud", category: "Connections").warning("关闭连接失败: \(error.localizedDescription, privacy: .public)")
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "ECYCloud", category: "Connections").warning("断开连接失败: \(error.localizedDescription, privacy: .public)")
             closing = false
-            closeError = L10n.t("关闭连接失败：{0}", [error.localizedDescription])
+            closeError = L10n.t("断开连接失败：{0}", [error.localizedDescription])
         }
     }
 }
@@ -313,11 +311,7 @@ struct RuntimeLogsView: View {
         ProductSegments(values: ["", "debug", "info", "warning", "error"], selection: $level, compact: compact) { $0.isEmpty ? L10n.t("全部") : $0 }
     }
     private var searchActions: some View {
-        HStack(spacing: 10) {
-            Text(L10n.t("{0} 条", [String(entries.count)])).font(.system(size: 12))
-                .foregroundStyle(ProductPalette(scheme: scheme).secondary).fixedSize()
-            ProductSearchField(hint: L10n.t("搜索日志内容"), text: $search)
-        }
+        ProductSearchField(hint: L10n.t("搜索日志内容"), text: $search)
     }
     private func load() async {
         guard !state.loading else { return }

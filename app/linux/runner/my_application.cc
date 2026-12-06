@@ -122,12 +122,12 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, kWindowTitle);
+    // 空的自定义标题让标题栏不显示标题文字；窗口标题仍要设，任务切换与读屏要用
+    gtk_header_bar_set_custom_title(header_bar, gtk_label_new(nullptr));
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  } else {
-    gtk_window_set_title(window, kWindowTitle);
   }
+  gtk_window_set_title(window, kWindowTitle);
 
   int width = 1180;
   int height = 800;

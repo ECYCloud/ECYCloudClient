@@ -29,7 +29,7 @@ final class ClientLogStore {
         formatter.calendar = Calendar(identifier: .gregorian); formatter.dateFormat = "yyyy-MM-dd"
     }
     deinit { try? handle?.close() }
-    func append(time: String, level: String, message: String) {
+    func append(time: String, level: String, message: String, source: String = "mihomo") {
         guard let threshold = Self.levels.firstIndex(of: self.level), let severity = Self.levels.firstIndex(of: level),
               severity >= threshold, threshold < 4 else { return }
         do {
@@ -53,7 +53,9 @@ final class ClientLogStore {
                 handle = try FileHandle(forUpdating: file); bytes = values.fileSize ?? 0; day = today
                 try handle?.seekToEnd()
             }
-            let data = Data("\(time) [\(level)] [mihomo] \(message.replacingOccurrences(of: "\n", with: " "))\n".utf8)
+            // 应用与内核（macOS 同进程另一实例、iOS 包隧道扩展）各自开着同一文件，写前都要跳到末尾，否则互相覆盖
+            if let handle { bytes = Int(try handle.seekToEnd()) }
+            let data = Data("\(time) [\(level)] [\(source)] \(message.replacingOccurrences(of: "\n", with: " "))\n".utf8)
             guard data.count <= 10 * 1024 * 1024 else { return }
             if bytes + data.count > 10 * 1024 * 1024, let handle {
                 try handle.seek(toOffset: UInt64(max(0, bytes - 8 * 1024 * 1024)))

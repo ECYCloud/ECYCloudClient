@@ -1241,7 +1241,6 @@ struct ProductPair<Left: View, Right: View>: View {
 
 struct ProductGrid: Layout {
     var minimumWidth: CGFloat = 320
-    var minimumColumns = 1
     var maximumColumns = 3
     var horizontalSpacing: CGFloat = 10
     var verticalSpacing: CGFloat = 10
@@ -1250,7 +1249,7 @@ struct ProductGrid: Layout {
     var balanceRows = false
 
     private func metrics(_ width: CGFloat, _ subviews: Subviews) -> (Int, CGFloat, [CGFloat]) {
-        var columns = max(minimumColumns, min(maximumColumns, Int(includeSpacingInThreshold ? (width + horizontalSpacing) / (minimumWidth + horizontalSpacing) : width / minimumWidth)))
+        var columns = max(1, min(maximumColumns, Int(includeSpacingInThreshold ? (width + horizontalSpacing) / (minimumWidth + horizontalSpacing) : width / minimumWidth)))
         if balanceRows && !subviews.isEmpty {
             let rows = (subviews.count + columns - 1) / columns
             columns = (subviews.count + rows - 1) / rows

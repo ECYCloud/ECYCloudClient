@@ -211,12 +211,12 @@ struct ClientSessionTests {
 
     @Test func macUserAgentNamesSwiftImplementation() async {
         let transport = FakeTransport([reply("/auth/options", Fixture.options), reply("/auth/login", Fixture.login), reply("/config/clash", Fixture.catalog)])
-        let mac = DeviceInfo(id: "synthetic-device", name: "测试设备", model: "Mac（Swift）", os: "macOS 14.0", platform: "macOS", version: "0.1.12")
+        let mac = DeviceInfo(id: "synthetic-device", name: "测试设备", model: "Mac（Apple Swift）", os: "macOS 14.0", platform: "macOS", version: "0.1.12")
         let session = ClientSession(endpoints: Fixture.endpoints, api: PanelAPI(device: mac, transport: transport), vault: MemoryVault())
         await session.start()
         await session.login(email: "member@example.test", password: "synthetic-password")
         let agents = await transport.recorded().compactMap { $0.value(forHTTPHeaderField: "User-Agent") }
-        #expect(!agents.isEmpty && agents.allSatisfy { $0 == "ECYCloud/0.1.12 (macOS; Swift)" })
+        #expect(!agents.isEmpty && agents.allSatisfy { $0 == "ECYCloud/0.1.12 (macOS; Apple Swift)" })
     }
 
     @Test func loginUsesExistingContractAndRealNodePayload() async throws {

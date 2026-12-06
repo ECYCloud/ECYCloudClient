@@ -138,10 +138,9 @@ struct DashboardView: View {
                 ProductCard(title: L10n.t("内核状态"), icon: "developer_board") {
                     // 与 Flutter 一致：仅接管连接后展示内核数值，待机时显示「—」
                     let live = connected ? snapshot : nil
-                    ProductGrid(minimumWidth: 153.34, minimumColumns: 2, maximumColumns: 3, horizontalSpacing: 16) {
+                    HStack(alignment: .top, spacing: 16) {
                         kernelMetric(L10n.t("内存占用"), live.map { bytes($0.memory) } ?? "—", icon: "memory")
                         kernelMetric(L10n.t("活跃连接"), live.map { String($0.active) } ?? "—", icon: "swap_vert", color: (live?.active ?? 0) > 0 ? colors.success : nil)
-                        kernelMetric(L10n.t("已关闭连接"), live.map { String($0.closed) } ?? "—", icon: "history")
                     }
                 }
                 trafficRank

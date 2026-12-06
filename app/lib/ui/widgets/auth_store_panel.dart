@@ -92,6 +92,25 @@ class AuthStorePanel extends StatelessWidget {
           textStyle: WidgetStatePropertyAll<TextStyle?>(
             label?.copyWith(fontWeight: FontWeight.w500),
           ),
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          // 字体主题自带下划线颜色，要在按钮内部取实际文字色
+          foregroundBuilder:
+              (BuildContext _, Set<WidgetState> states, Widget? child) =>
+                  Builder(
+                    builder: (BuildContext context) => DefaultTextStyle.merge(
+                      style: TextStyle(
+                        decoration:
+                            states.contains(WidgetState.hovered) &&
+                                !states.contains(WidgetState.disabled)
+                            ? TextDecoration.underline
+                            : TextDecoration.none,
+                        decorationColor: DefaultTextStyle.of(context)
+                            .style
+                            .color,
+                      ),
+                      child: child!,
+                    ),
+                  ),
         ).merge(base.textButtonTheme.style),
       ),
     );

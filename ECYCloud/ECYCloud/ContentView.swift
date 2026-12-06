@@ -235,17 +235,12 @@ struct LoginView: View {
                 focus = emailCode ? .code : .password
             } label: { Text(emailCode ? L10n.t("密码登录") : L10n.t("邮箱验证码登录")).frame(maxWidth: .infinity) }
                 .buttonStyle(AuthButtonStyle(kind: .secondary)).padding(.top, -4)
-            HStack(spacing: 12) {
-                Rectangle().fill(colors.segment).frame(height: 1)
-                HStack(spacing: 4) {
-                    Text(L10n.t("没有账号？")).font(.system(size: 14)).foregroundStyle(colors.secondary)
-                    registerButton
-                }
-                .fixedSize()
-                Rectangle().fill(colors.segment).frame(height: 1)
-            }
-            .padding(.top, 8)
-            legalButtons.padding(.top, -16)
+            Rectangle().fill(colors.segment).frame(height: 1).padding(.top, 8)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { registerPrompt; Spacer(minLength: 0); legalButtons }
+                VStack(alignment: .leading, spacing: 0) { registerPrompt; legalButtons }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.top, -16)
         }
     }
 
@@ -263,8 +258,12 @@ struct LoginView: View {
         }.buttonStyle(.productPlain).accessibilityAddTraits(rememberPassword ? [.isSelected] : [])
     }
 
-    private var registerButton: some View {
-        Button(L10n.t("注册")) { open(.register) }.buttonStyle(AuthButtonStyle(kind: .link))
+    private var registerPrompt: some View {
+        HStack(spacing: 4) {
+            Text(L10n.t("没有账号？")).font(.system(size: 14)).foregroundStyle(ProductPalette(scheme: scheme).secondary)
+            Button(L10n.t("注册")) { open(.register) }.buttonStyle(AuthButtonStyle(kind: .link))
+        }
+        .fixedSize()
     }
 
     private var legalButtons: some View {

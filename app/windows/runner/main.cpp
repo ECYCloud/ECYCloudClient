@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <flutter_windows.h>
+#include <shobjidl.h>
 #include <windows.h>
 
 #include <algorithm>
@@ -48,6 +49,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_SUCCESS;
   }
   gpu_watchdog::HoldInstanceMutex(instance_mutex);
+  // 不设应用 ID 时任务栏按程序路径把窗口归到安装包建的开始菜单快捷方式，按钮只画快捷方式的图标，
+  // 换色后的窗口图标不显示；须在建窗口之前设置
+  ::SetCurrentProcessExplicitAppUserModelID(kAppUserModelId);
 
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.

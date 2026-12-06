@@ -26,6 +26,8 @@ struct ECYCloudApp: App {
     // 关闭主窗口只是收进托盘，内核仍在运行：会话启动与面板轮询不随窗口销毁，也不看窗口是否在前台
     private static func keepSessionRunning(_ session: ClientSession) {
         Task {
+            MacHotkeyCenter.shared.start(session)
+            MacStatusIcon.shared.start(session)
             await session.start()
             while true {
                 await session.refresh(silently: true)
@@ -44,6 +46,8 @@ struct ECYCloudApp: App {
                     #if os(macOS)
                     .frame(minWidth: 480, minHeight: 540)
                     .onAppear { appDelegate.session = session }
+                    .modifier(MacHotkeyWindowOpener())
+                    .background(MacHiddenWindowTitle())
                     #endif
             } else {
                 ContentUnavailableView(L10n.t("无法启动"), systemImage: "exclamationmark.triangle", description: Text(setupError!))
@@ -61,7 +65,7 @@ struct ECYCloudApp: App {
         }
         #endif
         #if os(macOS)
-        MenuBarExtra { MacTrayView(session: session) } label: { Image("MenuBarIcon").accessibilityLabel("ECY Cloud") }
+        MenuBarExtra { MacTrayView(session: session) } label: { MacStatusLabel() }
         #endif
     }
 }

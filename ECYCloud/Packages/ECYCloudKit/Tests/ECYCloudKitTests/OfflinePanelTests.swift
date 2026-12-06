@@ -4,7 +4,7 @@ import Testing
 
 private enum Offline {
     static let endpoints = try! PanelEndpoints(site: "https://site.example.test", config: "https://config.example.test")
-    static let device = DeviceInfo(id: "synthetic-device", name: "测试设备", model: "Mac（Swift）", os: "macOS 14.0", platform: "macOS", version: "Pre 0.1.1")
+    static let device = DeviceInfo(id: "synthetic-device", name: "测试设备", model: "Mac（Apple Swift）", os: "macOS 14.0", platform: "macOS", version: "Pre 0.1.1")
     static let now = Date(timeIntervalSince1970: 1_500_000_000)
     static let status = #"{"enable":1,"email":"member@example.test","deletion_time":null,"ban_reason":null,"ban_time_text":null,"support_email":"support@example.test"}"#
 

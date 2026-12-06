@@ -27,6 +27,8 @@ public enum L10n {
     private static let selection = Selection()
     public static var language: AppLanguage { selection.current }
     public static var connectAction: String { language == .enUS ? "Connect" : t("连接") }
+    // 「已关闭」在开关类界面的英文是 Off，连接要用 Closed
+    public static var closedConnection: String { language == .enUS ? "Closed" : t("已关闭") }
     static func setLanguage(_ language: AppLanguage) { selection.set(language) }
     static let translations: [String: [String: String]] = {
         guard let url = Bundle.module.url(forResource: "Translations", withExtension: "json"),

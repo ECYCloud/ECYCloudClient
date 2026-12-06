@@ -866,6 +866,41 @@ void main() {
     expect(connection.connectedAt!.isAfter(connectedAt), isTrue);
   });
 
+  test('内核意外退出后自动恢复：断开与恢复都写警告日志，连接时间从重连成功起重新计算', () async {
+    seed();
+    await connection.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    final DateTime connectedAt = connection.connectedAt!;
+    final int before = Logger.instance.entries.length;
+
+    kernel.statuses.add(
+      const KernelStatus(state: KernelState.failed, message: '模拟内核崩溃'),
+    );
+    for (
+      int i = 0;
+      i < 100 &&
+          (kernel.starts < 2 || connection.state != ConnectionPhase.connected);
+      i++
+    ) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(kernel.starts, 2);
+    expect(connection.state, ConnectionPhase.connected);
+    expect(connection.connectedAt!.isAfter(connectedAt), isTrue);
+    final Iterable<LogEntry> warnings = Logger.instance.entries
+        .skip(before)
+        .where((LogEntry entry) => entry.level == LogLevel.warn);
+    expect(
+      warnings.where((LogEntry e) => e.message == '连接意外断开：模拟内核崩溃'),
+      hasLength(1),
+    );
+    expect(
+      warnings.where((LogEntry e) => e.message.contains('秒后已恢复连接')),
+      hasLength(1),
+    );
+  });
+
   test('Fake-IP 下更新节点参数、增删节点不重启，不关闭已有连接', () async {
     client.nodeProviders = true;
     seed();

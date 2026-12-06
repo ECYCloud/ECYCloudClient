@@ -1,4 +1,5 @@
 import '../../l10n/l10n.dart';
+import 'hotkey.dart';
 
 class SystemProxyState {
   const SystemProxyState({
@@ -230,6 +231,13 @@ abstract class PlatformService {
   Stream<TrayAction> get trayActions;
 
   Future<void> setTrayState(TrayState state);
+
+  // 整份替换全局快捷键。只在 supportsTray 的平台调用；
+  // 按下后 window 由原生直接显隐窗口，其余动作从 trayActions 送出
+  Future<HotkeyRegistration> setHotkeys(Map<HotkeyAction, Hotkey> hotkeys);
+
+  // 与全局快捷键 window 相同的显隐逻辑，供关掉全局快捷键后窗口内按键使用
+  Future<void> toggleWindow();
 
   Future<void> setWindowDark({
     required bool dark,

@@ -7,6 +7,7 @@ import '../../core/app_paths.dart';
 import '../../core/logger.dart' show LogLevel, LogLevelName;
 import '../../domain/config/local_template.dart';
 import '../../domain/config/network_bypass.dart';
+import '../../domain/platform/hotkey.dart';
 import 'json_file_store.dart';
 
 class AppSettings {
@@ -27,6 +28,8 @@ class AppSettings {
     required this.locale,
     required this.systemProxyBypass,
     required this.tunExcludeAddresses,
+    required this.hotkeys,
+    required this.hotkeysGlobal,
   });
 
   const AppSettings.defaults()
@@ -46,7 +49,9 @@ class AppSettings {
       themeMode = ThemeMode.system,
       locale = '',
       systemProxyBypass = const <String>[],
-      tunExcludeAddresses = const <String>[];
+      tunExcludeAddresses = const <String>[],
+      hotkeys = Hotkey.defaults,
+      hotkeysGlobal = true;
 
   final bool tunEnabled;
   final bool tunStrictRoute;
@@ -64,6 +69,8 @@ class AppSettings {
   final String locale;
   final List<String> systemProxyBypass;
   final List<String> tunExcludeAddresses;
+  final Map<HotkeyAction, Hotkey> hotkeys;
+  final bool hotkeysGlobal;
 
   AppSettings copyWith({
     bool? tunEnabled,
@@ -82,6 +89,8 @@ class AppSettings {
     String? locale,
     List<String>? systemProxyBypass,
     List<String>? tunExcludeAddresses,
+    Map<HotkeyAction, Hotkey>? hotkeys,
+    bool? hotkeysGlobal,
   }) => AppSettings(
     tunEnabled: tunEnabled ?? this.tunEnabled,
     tunStrictRoute: tunStrictRoute ?? this.tunStrictRoute,
@@ -99,6 +108,8 @@ class AppSettings {
     locale: locale ?? this.locale,
     systemProxyBypass: systemProxyBypass ?? this.systemProxyBypass,
     tunExcludeAddresses: tunExcludeAddresses ?? this.tunExcludeAddresses,
+    hotkeys: hotkeys ?? this.hotkeys,
+    hotkeysGlobal: hotkeysGlobal ?? this.hotkeysGlobal,
   );
 
   bool affectsKernel(AppSettings other) =>
@@ -163,6 +174,11 @@ class AppSettings {
     'locale': locale,
     'system_proxy_bypass': systemProxyBypass,
     'tun_exclude_addresses': tunExcludeAddresses,
+    'hotkeys': <String, dynamic>{
+      for (final MapEntry<HotkeyAction, Hotkey> entry in hotkeys.entries)
+        entry.key.id: entry.value.toJson(),
+    },
+    'hotkeys_global': hotkeysGlobal,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -196,7 +212,28 @@ class AppSettings {
       tunExcludeAddresses:
           (json['tun_exclude_addresses'] as List<dynamic>?)?.cast<String>() ??
           fallback.tunExcludeAddresses,
+      hotkeys: _hotkeys(json['hotkeys']),
+      hotkeysGlobal: json['hotkeys_global'] as bool? ?? fallback.hotkeysGlobal,
     );
+  }
+
+  // 没有该字段时用预设键位；有则按文件为准，用户清除过的动作不再补回预设。
+  // 同一键位只留先出现的动作：手改文件造成的重复交给原生会有一个注册失败
+  static Map<HotkeyAction, Hotkey> _hotkeys(Object? raw) {
+    final Map<HotkeyAction, Hotkey> hotkeys = <HotkeyAction, Hotkey>{};
+    if (raw == null) {
+      return Hotkey.defaults;
+    }
+    if (raw is! Map<String, dynamic>) {
+      return hotkeys;
+    }
+    for (final HotkeyAction action in HotkeyAction.values) {
+      final Hotkey? hotkey = Hotkey.fromJson(raw[action.id]);
+      if (hotkey != null && !hotkeys.containsValue(hotkey)) {
+        hotkeys[action] = hotkey;
+      }
+    }
+    return hotkeys;
   }
 
   static const String regionChina = 'cn';

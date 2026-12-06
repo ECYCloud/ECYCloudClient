@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'text_viewer_page.dart';
 import '../../l10n/l10n.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/section_card.dart';
 
 class RuleProvidersPage extends StatelessWidget {
   const RuleProvidersPage({super.key});
@@ -37,44 +38,39 @@ class RuleProvidersPage extends StatelessWidget {
                     ),
                   ),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    0,
-                    8,
-                    AppTheme.overlayScrollGutter,
-                    8,
-                  ),
-                  itemCount: items.length + 1,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (BuildContext context, int index) {
-                    if (index == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                        child: Text(
-                          rulesDir,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      );
-                    }
-                    final RuleProviderRef item = items[index - 1];
-                    return ListTile(
-                      title: Text(item.name),
-                      subtitle: Text(item.relativePath),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TextViewerPage(
-                            title: item.name,
-                            subtitle: item.relativePath,
-                            load: () =>
-                                connection.readRunFile(item.relativePath),
-                          ),
+              : ListView(
+                  padding: AppTheme.pageScrollPadding,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 7),
+                      child: Text(
+                        rulesDir,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    Section(
+                      children: <Widget>[
+                        for (final RuleProviderRef item in items)
+                          ListTile(
+                            title: Text(item.name),
+                            subtitle: Text(item.relativePath),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => TextViewerPage(
+                                  title: item.name,
+                                  subtitle: item.relativePath,
+                                  load: () =>
+                                      connection.readRunFile(item.relativePath),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
         );
       },

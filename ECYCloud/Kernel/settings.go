@@ -135,6 +135,13 @@ func (s *logStore) append(entry logEntry) {
 		}
 		s.bytes = written
 	}
+	// 应用进程也会往同一文件追加意外断开与恢复的记录，写前跳到末尾，避免覆盖
+	end, err := s.file.Seek(0, io.SeekEnd)
+	if err != nil {
+		s.close()
+		return
+	}
+	s.bytes = end
 	n, err := io.WriteString(s.file, line)
 	s.bytes += int64(n)
 	if err != nil {

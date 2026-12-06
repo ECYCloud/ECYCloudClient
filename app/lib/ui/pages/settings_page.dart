@@ -14,6 +14,7 @@ import '../../state/connection_controller.dart';
 import '../../state/update_controller.dart';
 import '../app_scope.dart';
 import '../theme.dart';
+import '../widgets/hotkey_section.dart';
 import '../widgets/option_dropdown.dart';
 import '../widgets/page_header.dart';
 import '../widgets/refresh_button.dart';
@@ -180,6 +181,22 @@ class SettingsPage extends StatelessWidget {
                             settings.copyWith(closeToTray: value),
                           ),
                         ),
+                      if (scope.platform.supportsTray)
+                        ListTile(
+                          title: Text(L10n.t('快捷键')),
+                          subtitle: connection.hotkeyRegistration.failed.isEmpty
+                              ? null
+                              : Text(
+                                  L10n.t('有 {0} 个快捷键未能注册，请点击查看', <Object>[
+                                    connection.hotkeyRegistration.failed.length,
+                                  ]),
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => unawaited(openHotkeys(context)),
+                        ),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
@@ -292,7 +309,12 @@ class SettingsPage extends StatelessWidget {
                           title: Text(L10n.t('当前版本')),
                           subtitle: _SiteLink(site: scope.auth.siteOrigin),
                           trailing: Text(
-                            AppConfig.appVersion,
+                            Platform.isMacOS
+                                ? L10n.t('{0}（{1}）', <Object>[
+                                    AppConfig.appVersion,
+                                    'Flutter',
+                                  ])
+                                : AppConfig.appVersion,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ),

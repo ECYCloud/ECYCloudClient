@@ -120,7 +120,7 @@ return view.extend({
 		});
 	},
 
-	renderPager: function(total) {
+	renderPager: function() {
 		var reply = this.reply || {};
 
 		if (!(reply.pages > 1))
@@ -131,7 +131,7 @@ return view.extend({
 				disabled: reply.page <= 1,
 				click: L.bind(this.turn, this, reply.page - 1)
 			}, [ _('Previous page') ]),
-			E('span', { 'class': 'ecycloud-row-sub' }, [ _('%d / %d · %d items').format(reply.page, reply.pages, total) ]),
+			E('span', { 'class': 'ecycloud-row-sub' }, [ '%d / %d'.format(reply.page, reply.pages) ]),
 			api.pressable('ecycloud-jump', {
 				disabled: reply.page >= reply.pages,
 				click: L.bind(this.turn, this, reply.page + 1)
@@ -169,25 +169,18 @@ return view.extend({
 			return;
 		}
 
-		var matched = (this.reply || {}).matched || {};
-		var scope = this.scope || 'all';
-
 		dom.content(this.body, E('div', {}, [
 			E('div', { 'class': 'ecycloud-list' }, rows.map(L.bind(this.renderRow, this))),
-			this.renderPager((scope == 'closed' ? 0 : +matched.active || 0) + (scope == 'active' ? 0 : +matched.closed || 0))
+			this.renderPager()
 		]));
 		this.paintFilter();
 	},
 
 	paintFilter: function() {
-		var matched = (this.reply || {}).matched || {};
-		var active = +matched.active || 0;
-		var closed = +matched.closed || 0;
-
 		dom.content(this.filterBar, api.segments([
-			{ value: 'all', label: _('All %d').format(active + closed) },
-			{ value: 'active', label: _('Active %d').format(active) },
-			{ value: 'closed', label: _('Closed %d').format(closed) }
+			{ value: 'all', label: _('All') },
+			{ value: 'active', label: _('Active') },
+			{ value: 'closed', label: _('Closed') }
 		], this.scope || 'all', L.bind(function(value) {
 			this.scope = value;
 			this.turn(1);

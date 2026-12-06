@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -81,7 +82,12 @@ func (p *proxyManager) set(port int, clientPID int, sid string, bypass []string)
 		if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if err := saveSnapshot(captureSnapshot(key, sid, clientPID)); err != nil {
+		snapshot := captureSnapshot(key, sid, clientPID)
+		// 内核待机时仍监听本端口，还原时分辨不出这是自己的残留，只能在记录时按关闭记
+		if snapshot.Server != nil && *snapshot.Server == localServer(port) {
+			snapshot.Enable = new(uint32)
+		}
+		if err := saveSnapshot(snapshot); err != nil {
 			return err
 		}
 	}
@@ -89,7 +95,7 @@ func (p *proxyManager) set(port int, clientPID int, sid string, bypass []string)
 	if err := key.SetDWordValue("ProxyEnable", 1); err != nil {
 		return fmt.Errorf("写入 ProxyEnable 失败: %w", err)
 	}
-	if err := key.SetStringValue("ProxyServer", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+	if err := key.SetStringValue("ProxyServer", localServer(port)); err != nil {
 		return fmt.Errorf("写入 ProxyServer 失败: %w", err)
 	}
 	if err := key.SetStringValue("ProxyOverride", joinBypass(bypass)); err != nil {
@@ -97,6 +103,34 @@ func (p *proxyManager) set(port int, clientPID int, sid string, bypass []string)
 	}
 	notifySettingsChanged()
 	return nil
+}
+
+func localServer(port int) string { return fmt.Sprintf("127.0.0.1:%d", port) }
+
+// 远程代理与仍有程序监听的本机代理都不算失效。ProxyServer 可写成 host:port 或 http=…;https=… 的分协议形式
+func deadLocalProxy(server string) bool {
+	entries := strings.FieldsFunc(server, func(r rune) bool { return r == ';' || r == ' ' })
+	for _, entry := range entries {
+		if _, address, found := strings.Cut(entry, "="); found {
+			entry = address
+		}
+		if _, address, found := strings.Cut(entry, "://"); found {
+			entry = address
+		}
+		host, port, err := net.SplitHostPort(strings.TrimSuffix(entry, "/"))
+		if err != nil {
+			return false
+		}
+		if ip := net.ParseIP(host); !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+			return false
+		}
+		conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), 500*time.Millisecond)
+		if err == nil {
+			conn.Close()
+			return false
+		}
+	}
+	return len(entries) > 0
 }
 
 func joinBypass(items []string) string {
@@ -165,6 +199,10 @@ func restoreSnapshot(path string) error {
 	}
 	defer key.Close()
 
+	if snapshot.Enable != nil && *snapshot.Enable != 0 && snapshot.Server != nil && deadLocalProxy(*snapshot.Server) {
+		logf("原系统代理 %s 已没有程序监听，按关闭还原", *snapshot.Server)
+		snapshot.Enable = new(uint32)
+	}
 	err = errors.Join(
 		restoreDWord(key, "ProxyEnable", snapshot.Enable),
 		restoreString(key, "ProxyServer", snapshot.Server),

@@ -132,8 +132,6 @@ return view.extend({
 
 	paint: function() {
 		if (!this.signedIn) {
-			if (this.count)
-				this.count.textContent = '';
 			if (this.body)
 				dom.content(this.body, api.signedOut());
 			return;
@@ -142,7 +140,6 @@ return view.extend({
 		var rows = this.entries();
 		var types = this.inbound || {};
 
-		this.count.textContent = _('%d entries').format(rows.length);
 		this.paintFilter();
 
 		if (!rows.length) {
@@ -199,7 +196,6 @@ return view.extend({
 			self.level = '';
 			self.body = E('div', {});
 			self.filterBar = E('div', {});
-			self.count = E('span', { 'class': 'ecycloud-count' }, [ '' ]);
 
 			var search = api.input({
 				placeholder: _('Search log content')
@@ -229,7 +225,6 @@ return view.extend({
 			return api.shell([
 				E('div', { 'class': 'ecycloud-toolbar' }, [
 					self.filterBar,
-					self.count,
 					search
 				]),
 				api.card([ self.body ])

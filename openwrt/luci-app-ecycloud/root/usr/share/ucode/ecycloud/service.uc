@@ -1638,6 +1638,7 @@ export function watchdog() {
 	let answered = { pid: 0, at: 0 };
 	let retryDelay = 0;
 	let retryAt = 0;
+	let outage = 0;
 	let cacheSavedAt = time();
 
 	while (!stopping()) {
@@ -1650,6 +1651,8 @@ export function watchdog() {
 			break;
 		}
 		const cfg = settings();
+		if (!cfg.enabled)
+			outage = 0;
 		const core = instances().core;
 		if (core && core.dir != cfg.runDir) {
 			log('warning', 'kernel of a signed-out session stopped');
@@ -1688,6 +1691,10 @@ export function watchdog() {
 		if (alive && cfg.enabled && !active && valid) {
 			if (time() >= retryAt) {
 				active = activate(cfg);
+				if (active && outage) {
+					log('warning', sprintf('takeover restored %ds after the core became unreachable', time() - outage));
+					outage = 0;
+				}
 				waited = 0;
 				retryDelay = !active && state().stage == 'failed' ? min(max(retryDelay * 2, 1), ACTIVATE_BACKOFF) : 0;
 				retryAt = time() + retryDelay;
@@ -1706,6 +1713,8 @@ export function watchdog() {
 				setState('stopped', '');
 			}
 		} else if (!alive && (active || network.applied() != null)) {
+			if (!outage)
+				outage = time();
 			active = !network.revert();
 			if (active)
 				setError('内核未响应，网络设置恢复失败，将继续重试');

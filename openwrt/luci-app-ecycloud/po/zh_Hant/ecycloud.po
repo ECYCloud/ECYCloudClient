@@ -516,9 +516,6 @@ msgstr "記憶體占用"
 msgid "Active connections"
 msgstr "活躍連線"
 
-msgid "Closed connections"
-msgstr "已關閉連線"
-
 msgid "Traffic usage"
 msgstr "流量使用情況"
 
@@ -573,9 +570,6 @@ msgstr "TUN 模式"
 msgid "Take over all forwarded traffic"
 msgstr "接管全部轉送流量"
 
-msgid "%d entries"
-msgstr "%d 條"
-
 msgid "Search log content"
 msgstr "搜尋記錄內容"
 
@@ -585,14 +579,11 @@ msgstr "沒有符合條件的記錄"
 msgid "Connect to see connection details"
 msgstr "連線後可檢視連線明細"
 
-msgid "All %d"
-msgstr "全部 %d"
+msgid "Active"
+msgstr "活躍中"
 
-msgid "Active %d"
-msgstr "活躍中 %d"
-
-msgid "Closed %d"
-msgstr "已關閉 %d"
+msgid "Closed"
+msgstr "已關閉"
 
 msgid "Closed · %s"
 msgstr "已關閉 · %s"
@@ -1375,7 +1366,7 @@ msgid "Destination port"
 msgstr "目標連接埠"
 
 msgid "Close connection"
-msgstr "關閉連線"
+msgstr "中斷連線"
 
 msgid "The background update was interrupted. Try again."
 msgstr "背景更新已中斷，請重試"

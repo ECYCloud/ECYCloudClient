@@ -148,24 +148,13 @@ class _LogsPageState extends State<LogsPage> {
         : null,
   );
 
-  Widget _searchActions(ThemeData theme, List<LogEntry> visible) => Row(
-    children: <Widget>[
-      Text(
-        L10n.t('{0} 条', <Object>[visible.length]),
-        style: theme.textTheme.bodySmall,
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: SearchField(
-          hintText: L10n.t('搜索日志内容'),
-          width: double.infinity,
-          onChanged: (String value) {
-            _keyword = value.trim().toLowerCase();
-            _refresh();
-          },
-        ),
-      ),
-    ],
+  Widget _searchActions() => SearchField(
+    hintText: L10n.t('搜索日志内容'),
+    width: double.infinity,
+    onChanged: (String value) {
+      _keyword = value.trim().toLowerCase();
+      _refresh();
+    },
   );
 
   @override
@@ -183,7 +172,7 @@ class _LogsPageState extends State<LogsPage> {
             theme,
             scheme,
             visible,
-            _filterBar(theme, visible, narrow: narrow),
+            _filterBar(narrow: narrow),
             _inboundTypes(_connection),
             narrow: narrow,
           );
@@ -192,11 +181,7 @@ class _LogsPageState extends State<LogsPage> {
     );
   }
 
-  Widget _filterBar(
-    ThemeData theme,
-    List<LogEntry> visible, {
-    required bool narrow,
-  }) {
+  Widget _filterBar({required bool narrow}) {
     if (narrow) {
       return Padding(
         padding: AppTheme.pageScrollPadding.copyWith(top: 10, bottom: 10),
@@ -205,7 +190,7 @@ class _LogsPageState extends State<LogsPage> {
           children: <Widget>[
             _levelFilter(compact: true),
             const SizedBox(height: 8),
-            _searchActions(theme, visible),
+            _searchActions(),
           ],
         ),
       );
@@ -216,7 +201,7 @@ class _LogsPageState extends State<LogsPage> {
         children: <Widget>[
           _levelFilter(compact: false),
           const SizedBox(width: 10),
-          Expanded(child: _searchActions(theme, visible)),
+          Expanded(child: _searchActions()),
         ],
       ),
     );

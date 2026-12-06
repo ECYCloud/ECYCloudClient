@@ -5,8 +5,10 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -564,6 +566,95 @@ func TestProxySnapshotsArePerSystemAccount(t *testing.T) {
 	}
 	if !strings.HasSuffix(other, "proxy-snapshot-S-1-5-21-1-1-1-1002.json") {
 		t.Fatalf("快照文件名必须带 SID: %s", other)
+	}
+}
+
+func TestDeadLocalProxyDetection(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := listener.Addr().String()
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := closed.Addr().String()
+	closed.Close()
+	defer listener.Close()
+	for server, want := range map[string]bool{
+		dead: true, "http://" + dead + "/": true, "http=" + dead + ";https=" + dead: true,
+		live: false, "http=" + dead + ";https=" + live: false,
+		"192.0.2.1:8080": false, "http=" + dead + ";https=192.0.2.1:8080": false,
+		"proxy.example.test:8080": false, "127.0.0.1": false, "": false,
+	} {
+		if got := deadLocalProxy(server); got != want {
+			t.Errorf("%q：得到 %v，应为 %v", server, got, want)
+		}
+	}
+}
+
+func TestRestoreDoesNotReviveDeadLocalProxy(t *testing.T) {
+	t.Setenv("ProgramData", t.TempDir())
+	dataDirReady.Store(false)
+	t.Cleanup(func() { dataDirReady.Store(false) })
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sid := user.User.Sid.String()
+	key, err := openInternetSettings(sid, registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer key.Close()
+	original := captureSnapshot(key, sid, 0)
+	t.Cleanup(func() {
+		restoreDWord(key, "ProxyEnable", original.Enable)
+		restoreString(key, "ProxyServer", original.Server)
+		restoreString(key, "ProxyOverride", original.Override)
+		notifySettingsChanged()
+	})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	own := listener.Addr().(*net.TCPAddr).Port
+	other, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := closed.Addr().String()
+	closed.Close()
+	for _, item := range []struct {
+		name, server string
+		enabled      bool
+	}{
+		{"失效的本机代理", dead, false},
+		{"自己残留的端口（内核仍在监听）", localServer(own), false},
+		{"仍在运行的其它本机代理", other.Addr().String(), true},
+		{"远程代理", "192.0.2.1:8080", true},
+	} {
+		if err := errors.Join(key.SetDWordValue("ProxyEnable", 1), key.SetStringValue("ProxyServer", item.server)); err != nil {
+			t.Fatal(err)
+		}
+		p := newProxyManager()
+		if err := p.set(own, os.Getpid(), sid, nil); err != nil {
+			t.Fatalf("%s：%v", item.name, err)
+		}
+		if err := p.restore(sid); err != nil {
+			t.Fatalf("%s：%v", item.name, err)
+		}
+		state, err := p.state(sid)
+		if err != nil || state.Enabled != item.enabled || state.Server != item.server || state.SnapshotPresent {
+			t.Errorf("%s：还原成 %+v（%v），应为启用=%v", item.name, state, err, item.enabled)
+		}
 	}
 }
 

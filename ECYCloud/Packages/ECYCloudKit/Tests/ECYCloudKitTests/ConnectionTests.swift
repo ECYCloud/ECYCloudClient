@@ -248,6 +248,34 @@ extension ConnectionTests {
         #expect(controller.message == L10n.t("{0}；连续重启 {1} 次仍未成功，已停止重试", [TunnelError.start.localizedDescription, "2"]))
     }
 
+    @Test func unexpectedExitLogsDropAndRecoveryAndRestartsConnectedTime() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ecycloud-user-data-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await UserDataDirectory.$override.withValue(root) {
+            let driver = RecordingTunnelDriver()
+            let controller = ConnectionController(driver: driver)
+            let value = TunnelLease(owner: String(repeating: "a1", count: 32), expiresAt: .now.addingTimeInterval(3600), configuration: Data("synthetic-config".utf8))
+            controller.restartBackoff = [.milliseconds(20)]
+            await controller.reconcile(owner: value.owner, expiresAt: value.expiresAt)
+            await controller.connect(value)
+            driver.statusChanged?(.connected)
+            let connectedAt = try #require(controller.connectedAt)
+            try await Task.sleep(for: .milliseconds(30))
+            driver.failureOccurred?(.exited("合成内核退出"))
+            while driver.starts.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+            driver.statusChanged?(.connected)
+            #expect(try #require(controller.connectedAt) > connectedAt)
+            let directory = try #require(ClientLogStore.directory(owner: value.owner))
+            let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            try #require(files.count == 1)
+            let lines: [String] = try String(contentsOf: files[0], encoding: .utf8).split(separator: "\n").map(String.init)
+            try #require(lines.count == 2)
+            #expect(lines[0].hasSuffix("[warning] [client] 连接意外断开：合成内核退出"))
+            #expect(lines[1].contains("[warning] [client] 意外断开 "))
+            #expect(lines[1].hasSuffix("秒后已恢复连接"))
+        }
+    }
+
     @Test func successfulRestartsDoNotExhaustBackoff() async throws {
         let driver = RecordingTunnelDriver()
         let controller = ConnectionController(driver: driver), value = lease()

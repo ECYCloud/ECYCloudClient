@@ -110,7 +110,14 @@ public enum TunnelError: Error, LocalizedError, Equatable {
 
 @MainActor @Observable public final class ConnectionController {
     public private(set) var state: ConnectionState = .disconnected {
-        didSet { if state != oldValue { connectedAt = state == .connected ? Date() : nil } }
+        didSet {
+            guard state != oldValue else { return }
+            connectedAt = state == .connected ? Date() : nil
+            if state == .connected, let dropped, let lease = lastLaunch?.lease {
+                self.dropped = nil
+                record("warning", "意外断开 \(Int(Date().timeIntervalSince(dropped))) 秒后已恢复连接", lease)
+            }
+        }
     }
     public private(set) var connectedAt: Date?
     public private(set) var controlPlaneReady = false
@@ -119,6 +126,8 @@ public enum TunnelError: Error, LocalizedError, Equatable {
     // 对应 connection_controller.dart 的 _standbyError
     public private(set) var standbyMessage: String?
     public private(set) var runtimeConfiguration: Data?
+    // 改设置按接管状态重启期间，系统代理与 TUN 设置照旧生效，托盘与程序坞的状态色不应闪回默认色
+    public private(set) var restartingTakeover = false
     public var supportsStandby: Bool { driver.supportsStandby }
     var panelProxyPort: Int? { state == .connected ? driver.panelProxyPort : nil }
     var leaseExpiry: Date? { lastLaunch?.lease.expiresAt }
@@ -135,6 +144,7 @@ public enum TunnelError: Error, LocalizedError, Equatable {
     @ObservationIgnored private var restartAttempt = 0
     @ObservationIgnored private var restartTask: Task<Void, Never>?
     @ObservationIgnored private var relaunching = false
+    @ObservationIgnored private var dropped: Date?
     // 与 connection_controller.dart 的 _backoff 一致
     @ObservationIgnored var restartBackoff: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(16), .seconds(30)]
     @ObservationIgnored var runtimeDidReset: ((_ keepingResults: Bool) -> Void)?
@@ -272,6 +282,8 @@ public enum TunnelError: Error, LocalizedError, Equatable {
     }
     public func restart(_ lease: TunnelLease, takeover: Bool) async throws {
         guard (state == .connected || state == .disconnected), controlPlaneReady, owner == lease.owner else { throw TunnelError.control }
+        restartingTakeover = takeover
+        defer { restartingTakeover = false }
         cancelRestart()
         generation += 1
         let operation = generation
@@ -356,9 +368,20 @@ public enum TunnelError: Error, LocalizedError, Equatable {
     private func cancelRestart() {
         restartTask?.cancel(); restartTask = nil
         restartAttempt = 0
+        dropped = nil
+    }
+    // 对应 connection_controller.dart 写进日志文件的意外断开与恢复记录
+    private func record(_ level: String, _ message: String, _ lease: TunnelLease) {
+        guard let directory = ClientLogStore.directory(owner: lease.owner) else { return }
+        ClientLogStore(directory: directory, level: lease.logLevel ?? "warning")
+            .append(time: ISO8601DateFormatter().string(from: .now), level: level, message: message, source: "client")
     }
     // 对应 connection_controller.dart 的 _onKernelStatus / _scheduleRestart：非用户停止的内核退出按退避重启，接管与待机各自恢复
     private func kernelExited(_ reason: String, _ launch: (lease: TunnelLease, takeover: Bool)) {
+        if launch.takeover {
+            if dropped == nil { dropped = Date() }
+            record("warning", "连接意外断开：\(reason)", launch.lease)
+        }
         generation += 1
         standbyTask?.cancel(); standbyTask = nil; preparingStandby = false
         transitioning = true
@@ -372,7 +395,10 @@ public enum TunnelError: Error, LocalizedError, Equatable {
             state = .disconnected
             lastLaunch = nil
             restartAttempt = 0
-            notify(L10n.t("{0}；连续重启 {1} 次仍未成功，已停止重试", [reason, String(restartBackoff.count)]))
+            let failure = L10n.t("{0}；连续重启 {1} 次仍未成功，已停止重试", [reason, String(restartBackoff.count)])
+            if launch.takeover { record("error", failure, launch.lease) }
+            dropped = nil
+            notify(failure)
             return
         }
         notify(reason)
