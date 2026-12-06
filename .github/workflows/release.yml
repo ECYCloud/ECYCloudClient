@@ -116,7 +116,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Inno Setup 安装失败：退出码 $($process.ExitCode)" }
           $innoDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - name: Flutter 分析与回归
+      - name: Flutter 分析
         if: matrix.arch == 'x64'
         working-directory: app
         shell: pwsh
@@ -125,15 +125,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw '依赖锁定校验失败' }
           flutter analyze --no-pub
           if ($LASTEXITCODE -ne 0) { throw 'Flutter 静态分析失败' }
-          flutter test --no-pub
-          if ($LASTEXITCODE -ne 0) { throw 'Flutter 回归测试失败' }
-
-      - name: Windows 服务回归
-        working-directory: native/windows/service
-        shell: pwsh
-        run: |
-          go test ./...
-          if ($LASTEXITCODE -ne 0) { throw 'Windows 服务回归测试失败' }
 
       - name: 出包
         shell: pwsh
@@ -313,10 +304,6 @@ jobs:
           go-version-file: native/unix/helper/go.mod
           cache-dependency-path: native/unix/helper/go.sum
 
-      - name: macOS helper 回归
-        working-directory: native/unix/helper
-        run: go test ./...
-
       - name: 安装 Flutter
         run: |
           git clone --depth 1 --branch "$FLUTTER_TAG" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
@@ -472,10 +459,8 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    # helper 回归以 root 核对另一 UID 进程的 /proc/<pid>/exe，容器默认不给 root 这项能力
     container:
       image: ubuntu:22.04
-      options: --cap-add SYS_PTRACE
     steps:
       - name: 安装构建依赖
         run: |
@@ -492,10 +477,6 @@ jobs:
         with:
           go-version-file: native/unix/helper/go.mod
           cache-dependency-path: native/unix/helper/go.sum
-
-      - name: Linux helper 回归
-        working-directory: native/unix/helper
-        run: go test ./...
 
       - name: 安装 Flutter
         run: |

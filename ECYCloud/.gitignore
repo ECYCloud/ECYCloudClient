@@ -7,3 +7,4 @@
 **/*.provisionprofile
 **/*.p12
 .DS_Store
+Signing.local.xcconfig

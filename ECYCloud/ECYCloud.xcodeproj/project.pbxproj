@@ -78,6 +78,7 @@
 		EC20000000000000000000C9 /* ECYCloudTVTunnel.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = ECYCloudTVTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		ECA300000000000000000001 /* geoip.metadb */ = {isa = PBXFileReference; lastKnownFileType = file; path = geoip.metadb; sourceTree = ECY_KERNEL_FRAMEWORK_DIR; };
 		ECA300000000000000000002 /* GeoSite.dat */ = {isa = PBXFileReference; lastKnownFileType = file; path = GeoSite.dat; sourceTree = ECY_KERNEL_FRAMEWORK_DIR; };
+		EC3000000000000000000001 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -139,6 +140,7 @@
 				ECA300000000000000000002 /* GeoSite.dat */,
 				04F8B3D53086419A00B3E525 /* ECYCloud */,
 				EC1000000000000000000004 /* ../config/panel.json */,
+				EC3000000000000000000001 /* Signing.xcconfig */,
 				04F8B3D43086419A00B3E525 /* Products */,
 				04E88184308AEFB1008951F5 /* Recovered References */,
 			);
@@ -420,6 +422,7 @@
 /* Begin XCBuildConfiguration section */
 		04F8B3DC3086419B00B3E525 /* Debug configuration for PBXProject "ECYCloud" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = EC3000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -454,7 +457,6 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_KERNEL_FRAMEWORK_DIR = "$(SRCROOT)/../build";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -484,6 +486,7 @@
 		};
 		04F8B3DD3086419B00B3E525 /* Release configuration for PBXProject "ECYCloud" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = EC3000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -517,7 +520,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_KERNEL_FRAMEWORK_DIR = "$(SRCROOT)/../build";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -550,7 +552,6 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=xrsimulator*]" = ECYCloud/Mobile.entitlements;
 				"CODE_SIGN_INJECT_BASE_ENTITLEMENTS[sdk=macosx*]" = NO;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_DISPLAY_VERSION = "$(MARKETING_VERSION)";
 				ENABLE_APP_SANDBOX = YES;
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = NO;
@@ -614,7 +615,6 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=xrsimulator*]" = ECYCloud/Mobile.entitlements;
 				"CODE_SIGN_INJECT_BASE_ENTITLEMENTS[sdk=macosx*]" = NO;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_DISPLAY_VERSION = "$(MARKETING_VERSION)";
 				ENABLE_APP_SANDBOX = YES;
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = NO;
@@ -672,7 +672,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = ECYCloud/Mobile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "ECY Cloud";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -710,7 +709,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = ECYCloud/Mobile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "ECY Cloud";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -747,7 +745,6 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Tunnel/Tunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_APP_GROUP = group.com.ecycloud.client;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tunnel/Info.plist;
@@ -788,7 +785,6 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Tunnel/Tunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_APP_GROUP = group.com.ecycloud.client;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tunnel/Info.plist;
@@ -829,7 +825,6 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Tunnel/Tunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_APP_GROUP = group.com.ecycloud.client.tv;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tunnel/Info.plist;
@@ -870,7 +865,6 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Tunnel/Tunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2Z8BTF3PLR;
 				ECY_APP_GROUP = group.com.ecycloud.client.tv;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tunnel/Info.plist;
